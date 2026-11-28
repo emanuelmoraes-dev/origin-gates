@@ -30,6 +30,7 @@ export interface EntityState extends Identity {
   position: Position;
   hp: number;
   attributes: Record<string, number>;
+  resources: Record<string, number>;
   interactions?: readonly InteractionBinding[];
   factionId?: string;
   offer?: MissionOffer;
@@ -124,7 +125,7 @@ export interface GameState extends IdentityStore {
 export function createEntity(definition: ObjectDefinition, position: Position, store: IdentityStore, interactions?: readonly InteractionBinding[], scope?: AuditScope, createdByCompositionId?: string): EntityState {
   return audited(auditSource(store, scope), { category: 'operation', definitionIds: definition ? [definition.id] : [], data: { type: 'createEntity' } }, current => {
   if (!definition) throw new Error('Unknown character definition');
-  const entity: EntityState = { ...identity(store, definition.id, current, createdByCompositionId), kind: 'character', definition, position: { ...position }, hp: definition.maxHp, attributes: { damage: definition.damage ?? 10 }, interactions, references: {} };
+  const entity: EntityState = { ...identity(store, definition.id, current, createdByCompositionId), kind: 'character', definition, position: { ...position }, hp: definition.maxHp, attributes: { damage: definition.damage ?? 10 }, resources: {}, interactions, references: {} };
   registerInstance(store, entity, current);
   return entity;
   });

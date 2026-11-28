@@ -172,5 +172,20 @@
         "definitionId": "friendship"
       }
     ]
+  },
+  {
+    "id": "quaySettlement",
+    "characters": [
+      { "key": "collector", "definitionId": "tollCollector", "position": { "x": 4, "y": 5 } },
+      { "key": "merchant", "definitionId": "ropeMerchant", "position": { "x": 3, "y": 6 }, "resources": { "rope": 3 } },
+      { "key": "receiver", "definitionId": "ferryKeeper", "position": { "x": 2, "y": 5 }, "faction": "ferry" },
+      { "key": "companion", "definitionId": "tollPartner", "position": { "x": 5, "y": 5 } }
+    ],
+    "factions": [{ "key": "ferry", "definitionId": "commonFerry" }],
+    "relations": [
+      { "definitionId": "tollBurden", "source": "merchant", "target": "collector", "intensity": 1 },
+      { "definitionId": "friendship", "source": "companion", "target": "collector", "intensity": 90 },
+      { "definitionId": "collectionMandate", "source": "ferry", "target": "receiver", "intensity": 1 }
+    ]
   }
 ]

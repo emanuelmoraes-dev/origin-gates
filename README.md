@@ -1,4 +1,6 @@
-# Origin Gates — 0.4.2
+# Origin Gates — 0.5.0 candidata
+
+**EXP-001 · O mundo que se lembra de você.** Em **04 — Cais da Estiva**, você pode enfrentar o cobrador, comprar cordas e ajudar uma balsa comunitária. Lia, Nilo e a balsa atribuem consequências diferentes às suas escolhas. [Percursos de teste e resultados do experimento](docs/EXP-001.md).
 
 Monorepositório npm com dois workspaces. Requer Node.js 22.12+ e npm compatível com workspaces.
 
@@ -30,7 +32,7 @@ npm run dev
 
 O comando compila a engine, inicia seu `tsc --watch` e o Vite do jogo. Alterações na engine recompilam seus artefatos públicos; o Vite observa o pacote compilado sem alias para `src`. Use o endereço exibido pelo Vite, normalmente http://localhost:5173/; se a porta estiver ocupada, será escolhida outra. Ctrl+C encerra os dois processos.
 
-WASD/setas movem e selecionam um personagem adjacente; Espaço interage; R reinicia. O seletor mantém os três cenários. [Controles e regras do jogo](packages/origin-gates/README.md).
+WASD/setas movem e apontam para um vizinho. Espaço confirma a interação e R reinicia o cenário atual. O seletor oferece quatro cenários. [Controles e regras do jogo](packages/origin-gates/README.md).
 
 ## Verificações
 
@@ -56,11 +58,12 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 
 ## Conteúdo, API e diagnósticos
 
-- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#pacotes-consultas-e-consumo-público--042).
+- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#consequências-de-uma-interação--050).
 - [Exemplo completo de consumidor](scripts/consumer/index.ts), compilado e executado pela prova do tarball.
 - [Exemplo de composições](packages/narrative-engine/examples/compositions.ts).
 - [Cenários](packages/origin-gates/src/data/scenarios.json): jogador, missões habilitadas e instanciações das composições.
 - [Composições de produção](packages/origin-gates/src/data/compositions.json): personagens, facções, relações e ofertas locais.
+- [Regras do Cais da Estiva](packages/origin-gates/src/data/quay.json).
 - [Adaptador](packages/origin-gates/src/content/originGates.ts): organiza os JSONs, registra definições, cria o mundo e chama `instantiateComposition`.
 - [Renderer](packages/origin-gates/src/render/OriginScene.ts): usa consultas narrativas destacadas e IDs para os elementos visuais.
 - [Painel](packages/origin-gates/src/dev/AuditPanel.ts): usa somente auditoria, inspeção e exportação públicas. Continua exclusivo de desenvolvimento; a coleta permanece desligada em produção.
@@ -73,9 +76,9 @@ A reorganização preserva os 302 testes anteriores. As unidades que antes usava
 
 | Local | Testes atuais |
 |---|---:|
-| Engine: 282 anteriores + 10 de consultas | 292 |
-| Jogo: 20 anteriores adaptados + 5 de produção | 25 |
+| Engine, incluindo fatos, relações e transferências | 305 |
+| Jogo, incluindo os quatro cenários de produção | 33 |
 | Fronteira arquitetural na raiz | 10 |
-| Total | 327 |
+| Total | 348 |
 
-A equivalência compara identidades correspondentes, vínculos e propriedades, sem exigir IDs ou históricos de auditoria idênticos após a introdução das composições. Não há novas mecânicas, migração do polling de missões, persistência ou rollback universal. A validação visual final dos cenários e do painel continua responsabilidade de uma execução no navegador; testes de lógica/build não a substituem.
+A equivalência dos três cenários legados compara identidades correspondentes, vínculos e propriedades. No cais, o mesmo roteiro pela API pública produz estados iguais com a auditoria ligada e desligada. A partida vive em memória e reinicia ao trocar de cenário. O relatório do EXP-001 registra o alcance da validação visual.

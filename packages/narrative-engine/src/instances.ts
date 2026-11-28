@@ -1,5 +1,5 @@
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
-import { ownData, validateInteractions, validateOffer, validatePosition } from './definitions.js';
+import { ownData, validateInteractions, validateOffer, validatePosition, validateResources } from './definitions.js';
 import { createEntity, identity, registerInstance, resolve, type EntityState, type FactionState, type GameState, type InstanceLookup, type InteractionBinding, type MissionOffer, type Position } from './state.js';
 import { bindRootSymbol, validateRootKey } from './references.js';
 
@@ -9,6 +9,7 @@ export interface CharacterConfig {
   key?: string;
   position: Position;
   label?: string;
+  resources?: Readonly<Record<string, number>>;
   factionId?: string;
   interactions?: readonly InteractionBinding[];
   offer?: MissionOffer;
@@ -21,6 +22,7 @@ export function prepareCharacter(world: Pick<GameState, 'objectDefinitions' | 'r
   if (!definition) throw new Error(`Unknown character definition: ${owned.definitionId}`);
   validateRootKey(world, owned.key);
   validatePosition(owned.position);
+  if (owned.resources !== undefined) validateResources(owned.resources);
   if (owned.label !== undefined && typeof owned.label !== 'string') throw new Error('Invalid character label');
   if (owned.factionId !== undefined) resolve(world, owned.factionId, 'faction');
   if (owned.interactions !== undefined) validateInteractions(owned.interactions, world.definitions.catalog());
@@ -39,6 +41,11 @@ export function createCharacterInstance(world: GameState, config: CharacterConfi
     const entity = createEntity(definition, owned.position, world, owned.interactions, current, createdByCompositionId);
     entity.label = owned.label;
     mutation(current, entity, 'label', undefined, entity.label, 'initialConfiguration');
+    if (owned.resources !== undefined) {
+      const before = entity.resources;
+      entity.resources = { ...owned.resources };
+      mutation(current, entity, 'resources', before, entity.resources, 'initialConfiguration');
+    }
     if (owned.factionId !== undefined) {
       entity.factionId = owned.factionId;
       mutation(current, entity, 'factionId', undefined, entity.factionId, 'initialConfiguration');

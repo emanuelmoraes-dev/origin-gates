@@ -15,8 +15,11 @@ const game = new Phaser.Game({
 });
 
 const selector = document.querySelector<HTMLSelectElement>('#scenario')!;
+const description = document.querySelector<HTMLParagraphElement>('#scenario-description')!;
+const defaultDescription = description.textContent;
 for (const scenario of scenarios) selector.add(new Option(scenario.name, scenario.id));
 selector.addEventListener('change', () => {
+  description.textContent = scenarios.find(scenario => scenario.id === selector.value)?.description ?? defaultDescription;
   game.scene.start('origin', { scenario: selector.value });
   selector.blur();
 });

@@ -1,4 +1,5 @@
 import { ownData } from './definitions.js';
+import { findInteraction } from './interactions.js';
 import { isAdjacent, isPendingMission, resolve, type EntityState, type FactionState, type GameState, type Identity, type MissionOffer, type MissionState, type RelationState } from './state.js';
 
 export type ReadonlyData<T> = T extends object ? { readonly [K in keyof T]: ReadonlyData<T[K]> } : T;
@@ -7,6 +8,7 @@ export interface CharacterView extends Identity {
   readonly color: string; readonly maxHp: number; readonly hp: number; readonly alive: boolean;
   readonly position: Readonly<{ x: number; y: number }>;
   readonly attributes: Readonly<Record<string, number>>;
+  readonly resources: Readonly<Record<string, number>>;
   readonly references: Readonly<Record<string, string>>;
   readonly factionId?: string; readonly offer?: ReadonlyData<MissionOffer>;
 }
@@ -19,7 +21,7 @@ export interface MissionFilter { executorId?: string; contractorId?: string; pen
 function characterView(entity: EntityState): CharacterView {
   const { id, definitionId, createdByCompositionId, label, position, hp, attributes, references, factionId, offer, definition } = entity;
   return ownData({ id, definitionId, ...(createdByCompositionId === undefined ? {} : { createdByCompositionId }), kind: 'character' as const,
-    name: definition.name, color: definition.color, maxHp: definition.maxHp, label, position, hp, alive: hp > 0, attributes, references, factionId, offer });
+    name: definition.name, color: definition.color, maxHp: definition.maxHp, label, position, hp, alive: hp > 0, attributes, resources: entity.resources, references, factionId, offer });
 }
 export function adjacentCharacters(world: GameState, actorId: string): EntityState[] {
   const actor = resolve(world, actorId, 'character');
@@ -36,6 +38,13 @@ export function createQueries(world: GameState) {
       return characterView(resolve(world, id, 'character'));
     },
     adjacent: (actorId: string): readonly CharacterView[] => Object.freeze(adjacentCharacters(world, actorId).map(characterView)),
+    /** Preview the first binding selected by when. Execution still validates all conditions and material costs. */
+    interaction: (actorId: string, targetId: string): { readonly eventId: string } | undefined => {
+      const actor = resolve(world, actorId, 'character');
+      const target = resolve(world, targetId, 'character');
+      const selected = findInteraction(world, actor, target, world.eventDefinitions);
+      return selected && Object.freeze({ eventId: selected.event.id });
+    },
     factions: (): readonly FactionView[] => ownData(world.factions),
     relations: (filter: RelationFilter = {}): readonly RelationView[] => ownData(world.relationInstances.filter(r =>
       (filter.definitionId === undefined || r.definitionId === filter.definitionId)

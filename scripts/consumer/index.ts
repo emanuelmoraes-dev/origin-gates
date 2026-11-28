@@ -7,7 +7,7 @@ engine.registerDefinitions({
     { id: 'traveler', name: 'Viajante', maxHp: 100, color: '#ffff00' },
     { id: 'sentinel', name: 'Sentinela', maxHp: 100, color: '#ff9900', interactions: [{ event: 'strike' }] },
   ],
-  events: [{ id: 'strike', conditions: ['actorAlive', 'targetAlive', 'adjacent'], outcomes: [{
+  events: [{ id: 'strike', emits: [{ type: 'fell', on: 'targetDeath' }], conditions: ['actorAlive', 'targetAlive', 'adjacent'], outcomes: [{
     id: 'hit', weight: 1, operations: [{ type: 'damage', amount: 10 }], feedback: { color: '#ff0000', durationMs: 500, message: 'Acerto' },
   }] }],
   compositions: [{ id: 'camp', characters: [{ key: 'guard', definitionId: 'sentinel', position: { x: 0, y: 0 } }] }],
@@ -16,6 +16,7 @@ const world = engine.createWorld({ map: [['land', 'land']], player: { definition
 const camp = world.instantiateComposition({ definitionId: 'camp', key: 'camp', origin: { x: 1, y: 0 } });
 const guard = camp.resolve('guard');
 assert(world.resolveReference('camp#guard').id === guard.id, 'Public contextual resolution failed');
+assert(world.query.interaction(world.player.id, guard.id)?.eventId === 'strike', 'Public selection preview failed');
 assert(world.interact({ actorId: world.player.id, targetId: guard.id, random: () => 0 }).executed, 'Public interaction failed');
 const character: CharacterView = world.query.character(guard.id)!;
 assert(character.hp === 90 && Object.isFrozen(character.position), 'Public query failed');
@@ -25,6 +26,8 @@ assert(world.diagnostics().instances.length === 3, 'Public export failed');
 function readonlyContract(view: CharacterView) {
   // @ts-expect-error A consumer cannot mutate a query result.
   view.hp = 1;
+  // @ts-expect-error Balances are detached readonly data in the public package.
+  view.resources.token = 1;
 }
 void readonlyContract;
 let blocked = false;

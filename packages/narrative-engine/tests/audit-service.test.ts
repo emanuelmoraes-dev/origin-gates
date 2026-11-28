@@ -244,7 +244,7 @@ describe('read-only instance inspection', () => {
     const character: EntityState = {
       id: 'entity_000001', definitionId: 'person', kind: 'character',
       definition: { id: 'person', name: 'Pessoa', maxHp: 100, color: '#ffffff' },
-      hp: 100, position: { x: 2, y: 3 }, attributes: { damage: 10 }, references: { hostileTo: 'entity_000002' },
+      hp: 100, position: { x: 2, y: 3 }, attributes: { damage: 10 }, resources: {}, references: { hostileTo: 'entity_000002' },
     };
     const faction: FactionState = { id: 'entity_000002', definitionId: 'group', kind: 'faction', name: 'Grupo' };
     const relation: RelationState = { id: 'entity_000003', definitionId: 'reputation', kind: 'relation', sourceId: faction.id, targetId: character.id, intensity: 50 };

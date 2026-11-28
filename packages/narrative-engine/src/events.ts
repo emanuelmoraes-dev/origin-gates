@@ -1,32 +1,37 @@
 import { createCharacterInstance } from './instances.js';
-import { addRelationDelta, getRelationIntensity, identity, isAdjacent, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus } from './state.js';
+import { transferResources, type TransferOperation } from './resources.js';
+import { addRelationDelta, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 
 type BasicCondition = 'actorAlive' | 'targetAlive' | 'adjacent' | 'targetAttackable';
-export type CharacterRef = 'actor' | 'target' | 'relation.source' | 'relation.target';
+type ParticipantRef = 'actor' | 'target' | 'relation.source' | 'relation.target';
+interface DirectedRelation { definitionId: string; from: ParticipantRef; to: ParticipantRef }
 type Value = number | { source: 'attribute'; key: string } | { source: 'relation'; faction: 'faction' | 'opponent' } | { source: 'missionTargetHp' }
-  | { source: 'relationIntensity' } | { source: 'distance'; from: CharacterRef; to: CharacterRef };
+  | { source: 'relationIntensity' } | { source: 'distance'; from: ParticipantRef; to: ParticipantRef }
+  | ({ source: 'directedRelation'; ifMissing?: number } & DirectedRelation);
 export interface Fact { readonly type: string; readonly actorId: string; readonly targetId: string }
 export interface ReactionContext { world: GameState; fact: Fact; relationId: string }
 export interface ReactionDefinition { id: string; on: string; when: readonly Condition[]; operations: readonly Operation[] }
 export type Condition = BasicCondition
   | { type: 'compare'; left: Value; operator: 'gte' | 'lte'; right: Value; message?: string }
   | { type: 'missionStatus'; statuses: MissionStatus[]; message?: string }
-  | { type: 'sameInstance'; left: CharacterRef; right: CharacterRef; message?: string }
-  | { type: 'alive'; entity: CharacterRef; message?: string }
+  | { type: 'sameInstance'; left: ParticipantRef; right: ParticipantRef; message?: string }
+  | { type: 'alive'; entity: ParticipantRef; message?: string }
   | { type: 'noActiveMission'; message?: string };
 export type Operation =
+  | TransferOperation
   | { type: 'damage'; amount: Value }
   | { type: 'relation'; faction: 'faction' | 'opponent'; amount: number }
   | { type: 'attributeReward'; key: string; value: Value; bands: { min: number; max: number; amount: number }[]; max: number }
   | { type: 'missionStatus'; status: MissionStatus }
-  | { type: 'setReference'; entity: CharacterRef; key: string; value: CharacterRef }
+  | { type: 'setReference'; entity: ParticipantRef; key: string; value: ParticipantRef }
+  | ({ type: 'adjustRelation'; amount: number } & DirectedRelation)
   | { type: 'spawnTarget' };
 export interface Feedback { color: string; durationMs: number; message: string }
 export interface EventDefinition {
   id: string;
   when?: readonly Condition[];
-  emits?: readonly { type: string }[];
+  emits?: readonly { type: string; on?: 'targetDeath' | 'transferApplied' }[];
   conditions: readonly Condition[];
   outcomes: readonly {
     id: string;
@@ -36,12 +41,13 @@ export interface EventDefinition {
   }[];
 }
 export type EventResult =
-  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance'; message?: string }
+  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable'; message?: string }
   | { executed: true; eventId: string; outcomeId: string; damage: number; targetHp: number; killed: boolean; feedback: Feedback; facts: readonly Fact[] };
 
 export interface EventContext { world: GameState; contractorId: string; offer: MissionOffer; missionId?: string }
-function requireContext(context?: EventContext): EventContext {
-  if (!context) throw new Error('This rule requires world and mission context');
+type RuleContext = EventContext | { world: GameState; offer?: undefined; missionId?: undefined };
+function requireContext(context?: RuleContext): EventContext {
+  if (!context?.offer) throw new Error('This rule requires world and mission context');
   return context;
 }
 export function contextMission(context: EventContext): MissionState | undefined {
@@ -61,17 +67,39 @@ function requireReaction(reaction?: ReactionContext): ReactionContext {
   if (!reaction) throw new Error('This rule requires reaction context');
   return reaction;
 }
-function character(ref: CharacterRef, actor: EntityState, target: EntityState, reaction?: ReactionContext): EntityState {
+function participant(ref: ParticipantRef, actor: EntityState, target: EntityState, reaction?: ReactionContext): WorldInstance {
   if (ref === 'actor') return actor;
   if (ref === 'target') return target;
   if (ref !== 'relation.source' && ref !== 'relation.target') throw new Error(`Unknown character reference: ${ref}`);
   const ctx = requireReaction(reaction);
   const relation = resolve(ctx.world, ctx.relationId, 'relation');
-  return resolve(ctx.world, ref === 'relation.source' ? relation.sourceId : relation.targetId, 'character');
+  const id = ref === 'relation.source' ? relation.sourceId : relation.targetId;
+  const endpoint = ctx.world.instances[id];
+  if (!endpoint || endpoint.id !== id) throw new Error(`Invalid relation participant: ${id}`);
+  return endpoint;
 }
-function read(value: Value, actor: EntityState, target: EntityState, context?: EventContext, reaction?: ReactionContext): number {
+function character(ref: ParticipantRef, actor: EntityState, target: EntityState, reaction?: ReactionContext): EntityState {
+  const entity = participant(ref, actor, target, reaction);
+  if (entity.kind !== 'character') throw new Error(`Invalid character reference: ${entity.id}`);
+  return entity;
+}
+function directed(selector: DirectedRelation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext) {
+  const world = context?.world ?? reaction?.world;
+  if (!world) throw new Error('Directed relations require world context');
+  const from = participant(selector.from, actor, target, reaction).id;
+  const to = participant(selector.to, actor, target, reaction).id;
+  const relation = findRelation(world, selector.definitionId, from, to);
+  return { world, from, to, relation };
+}
+function read(value: Value, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext): number {
   if (typeof value === 'number') return value;
   if (value.source === 'attribute') return actor.attributes[value.key] ?? 0;
+  if (value.source === 'directedRelation') {
+    const { world, relation } = directed(value, actor, target, context, reaction);
+    if (relation) return getRelationIntensity(world, relation.id);
+    if (value.ifMissing !== undefined) return value.ifMissing;
+    throw new Error(`Missing directed relation: ${value.definitionId}`);
+  }
   if (value.source === 'relationIntensity') {
     const ctx = requireReaction(reaction);
     return getRelationIntensity(ctx.world, ctx.relationId);
@@ -90,8 +118,10 @@ function read(value: Value, actor: EntityState, target: EntityState, context?: E
   if (!mission) throw new Error('Missing mission instance');
   return resolve(ctx.world, mission.targetId, 'character').hp;
 }
-export function matches(condition: Condition, actor: EntityState, target: EntityState, context?: EventContext, reaction?: ReactionContext, scope?: AuditScope): boolean {
-  return audited(auditSource(context?.world ?? reaction?.world ?? {}, scope), { category: 'condition', instanceIds: [actor.id, target.id, ...(reaction ? [reaction.relationId] : []), ...(context?.missionId ? [context.missionId] : [])], data: { condition } }, current => {
+export function matches(condition: Condition, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope): boolean {
+  return audited(auditSource(context?.world ?? reaction?.world ?? {}, scope), { category: 'condition', instanceIds: [actor.id, target.id, ...(reaction ? [reaction.relationId] : []), ...(context?.missionId ? [context.missionId] : [])], data: { condition } }, current => evaluateCondition(condition, actor, target, context, reaction, current), passed => passed ? 'accepted' : 'rejected');
+}
+export function evaluateCondition(condition: Condition, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope): boolean {
   if (typeof condition === 'string') {
     switch (condition) {
       case 'actorAlive': return actor.hp > 0;
@@ -103,28 +133,39 @@ export function matches(condition: Condition, actor: EntityState, target: Entity
   if (condition.type === 'compare') {
     const left = read(condition.left, actor, target, context, reaction);
     const right = read(condition.right, actor, target, context, reaction);
-    note(current, { category: 'condition', status: 'evaluated', data: { left, right, operator: condition.operator } });
+    note(scope, { category: 'condition', status: 'evaluated', data: { left, right, operator: condition.operator } });
     return condition.operator === 'gte' ? left >= right : left <= right;
   }
   if (condition.type === 'sameInstance') {
-    const left = character(condition.left, actor, target, reaction).id;
-    const right = character(condition.right, actor, target, reaction).id;
-    note(current, { category: 'condition', status: 'evaluated', instanceIds: [left, right], data: { left, right } });
+    const left = participant(condition.left, actor, target, reaction).id;
+    const right = participant(condition.right, actor, target, reaction).id;
+    note(scope, { category: 'condition', status: 'evaluated', instanceIds: [left, right], data: { left, right } });
     return left === right;
   }
   if (condition.type === 'alive') {
     const entity = character(condition.entity, actor, target, reaction);
     const hp = entity.hp;
-    note(current, { category: 'condition', status: 'evaluated', instanceIds: [entity.id], data: { hp } });
+    note(scope, { category: 'condition', status: 'evaluated', instanceIds: [entity.id], data: { hp } });
     return hp > 0;
   }
   const ctx = requireContext(context);
   const mission = contextMission(ctx);
   if (condition.type === 'missionStatus') return condition.statuses.includes(mission?.status ?? 'available');
   return !pendingMission(ctx.world, actor.id, ctx.contractorId);
-  }, passed => passed ? 'accepted' : 'rejected');
 }
-function apply(operation: Operation, actor: EntityState, target: EntityState, context?: EventContext, reaction?: ReactionContext, scope?: AuditScope) {
+function apply(operation: Operation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope) {
+  if (operation.type === 'transfer') {
+    if (!transferResources(operation, actor, target, scope)) {
+      return { executed: false, reason: 'transferUnavailable', message: operation.message } as const;
+    }
+    return;
+  }
+  if (operation.type === 'adjustRelation') {
+    const { world, from, to, relation } = directed(operation, actor, target, context, reaction);
+    if (relation) addRelationDelta(world, relation.id, operation.amount, scope);
+    else createRelation(world, operation.definitionId, from, to, operation.amount, scope);
+    return;
+  }
   if (operation.type === 'setReference') {
     const entity = character(operation.entity, actor, target, reaction);
     const before = entity.references[operation.key];
@@ -186,16 +227,20 @@ function apply(operation: Operation, actor: EntityState, target: EntityState, co
   }
 }
 
-export function applyOperations(operations: readonly Operation[], actor: EntityState, target: EntityState, context?: EventContext, reaction?: ReactionContext, scope?: AuditScope) {
-  for (const operation of operations) audited(auditSource(context?.world ?? reaction?.world ?? {}, scope), { category: 'operation', instanceIds: [actor.id, target.id], data: { operation } }, current => {
-    apply(operation, actor, target, context, reaction, current ? { ...current, operation: operation.type } : undefined);
-  });
+export function applyOperations(operations: readonly Operation[], actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope) {
+  for (const operation of operations) {
+    const refusal = audited(auditSource(context?.world ?? reaction?.world ?? {}, scope),
+      { category: 'operation', instanceIds: [actor.id, target.id], data: { operation } },
+      current => apply(operation, actor, target, context, reaction, current ? { ...current, operation: operation.type } : undefined),
+      result => result ? 'rejected' : 'completed');
+    if (refusal) return refusal;
+  }
 }
 
 // No rendering dependency. Inject randomness for reproducible tests.
-export function executeEvent(event: EventDefinition, actor: EntityState, target: EntityState, random: () => number = Math.random, context?: EventContext, scope?: AuditScope): EventResult {
+export function executeEvent(event: EventDefinition, actor: EntityState, target: EntityState, random: () => number = Math.random, context?: RuleContext, scope?: AuditScope): EventResult {
   return audited(auditSource(context?.world ?? {}, scope), { category: 'command', instanceIds: [actor.id, target.id], definitionIds: [event.id], data: { stage: 'eventExecution' } }, current => {
-  if (context) {
+  if (context?.offer) {
     resolve(context.world, context.contractorId, 'character');
     if (resolve(context.world, actor.id, 'character') !== actor) throw new Error('Actor is not the registered instance');
     if (target.id !== context.contractorId || resolve(context.world, target.id, 'character') !== target) throw new Error('Interaction contractor mismatch');
@@ -222,15 +267,27 @@ export function executeEvent(event: EventDefinition, actor: EntityState, target:
   const outcome = event.outcomes.find(candidate => (roll -= candidate.weight) < 0) ?? event.outcomes[event.outcomes.length - 1];
   note(current, { category: 'outcome', status: 'selected', definitionIds: [event.id], data: { sample, total, weights: event.outcomes.map(item => ({ id: item.id, weight: item.weight })), outcomeId: outcome.id } });
   const before = target.hp;
-  applyOperations(outcome.operations, actor, target, context, undefined, current);
-  const facts = [...new Set((event.emits ?? []).map(emission => emission.type))].map(type => ({ type, actorId: actor.id, targetId: target.id }));
+  const refusal = applyOperations(outcome.operations, actor, target, context, undefined, current);
+  if (refusal) {
+    note(current, { category: 'command', status: 'rejected', instanceIds: [actor.id, target.id], definitionIds: [event.id], data: { reason: refusal.reason, message: refusal.message } });
+    return refusal;
+  }
+  const killed = before > 0 && target.hp === 0;
+  const emitted = (event.emits ?? []).filter(emission => {
+    switch (emission.on) {
+      case 'targetDeath': return killed;
+      case 'transferApplied': return outcome.operations.some(op => op.type === 'transfer');
+      default: return emission.on === undefined;
+    }
+  });
+  const facts = [...new Set(emitted.map(emission => emission.type))].map(type => ({ type, actorId: actor.id, targetId: target.id }));
   for (const fact of facts) {
     const cause = note(current, { category: 'fact', status: 'emitted', instanceIds: [actor.id, target.id], definitionIds: [event.id], data: fact });
     current?.log.remember(fact, cause);
   }
   const result: EventResult = {
     executed: true, eventId: event.id, outcomeId: outcome.id,
-    damage: before - target.hp, targetHp: target.hp, killed: before > 0 && target.hp === 0,
+    damage: before - target.hp, targetHp: target.hp, killed,
     feedback: { ...outcome.feedback },
     facts,
   };

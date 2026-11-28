@@ -51,7 +51,7 @@ export function executeCommand(world: GameState, event: EventDefinition, actor: 
   return world.definitions.executing(() => audited(auditSource(world, scope), { category: 'command', instanceIds: [actor.id, target.id], definitionIds: [event.id], data: { stage: 'requested' } }, current => {
   if (resolve(world, actor.id, 'character') !== actor || resolve(world, target.id, 'character') !== target) throw new Error('Unregistered command participant');
   if (context && context.world !== world) throw new Error('Command context belongs to another world');
-  const result = executeEvent(event, actor, target, random, context, current);
+  const result = executeEvent(event, actor, target, random, context ?? { world }, current);
   if (result.executed) dispatchFacts(world, result.facts, world.reactionDefinitions, current);
   world.audit?.remember(result, current);
   return result;

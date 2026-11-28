@@ -682,3 +682,54 @@ Débitos tratados: consumo privilegiado do adaptador/renderer/painel foi removid
 Permanecem: polling legado de missões, falhas parciais sem rollback, procedência limitada à montagem, deduplicação de fatos por objeto, retenção/entrega assíncrona de auditoria, ocupação dinâmica de spawn e limitação visual do painel. O pacote oferece somente ESM no ambiente verificado; não há publicação, CJS, sandbox, persistência, framework gráfico ou terceiro pacote espacial. O acesso direto a arquivos pelo próprio código de unidades internas continua possível, mas não é contrato público.
 
 Build e verificações HTTP do servidor de desenvolvimento não são validação visual. A conferência final de controles, flashes, layouts, downloads e troca/reinício de cenários será feita no navegador pelo desenvolvedor. Nenhum teste DOM/Phaser novo foi introduzido.
+
+## Consequências de uma interação — 0.5.0
+
+O EXP-001 precisou distinguir a tentativa admitida da mudança que o resultado efetivamente produziu. Também precisou identificar quem se beneficiou, quem efetuou o pagamento e a quem uma organização atribui uma contribuição. A API continua recebendo IDs de personagens concretos e as reações continuam sendo descobertas por inscrições das relações no tipo de fato.
+
+### Fatos e reações
+
+```json
+{ "emits": [{ "type": "attackAttempted" }, { "type": "characterDied", "on": "targetDeath" }] }
+```
+
+Após aplicar o resultado sorteado, o interpretador testa cada emissão. Sem `on`, toda execução bem-sucedida emite o tipo. `targetDeath` exige que o alvo tenha passado de HP positivo a zero naquela execução. `transferApplied` exige uma transferência concluída no resultado escolhido. Uma recusa material também retorna antes da emissão. O resultado mantém uma ocorrência por tipo, em ordem declarada, com os IDs do ator e do alvo. O significado do nome escolhido pelo autor, por exemplo qual bem constitui uma contribuição, pertence à definição do evento.
+
+Para cada ocorrência, o despacho fixa a lista de inscrições antes de avaliar as regras. Uma relação criada durante essa passagem pode reagir a ocorrências posteriores. As condições leem o estado vigente na vez de cada regra, as operações usam as fábricas e mutações auditadas e não há emissão recursiva. A deduplicação por identidade do fato e por par relação/regra continua local à partida.
+
+### Leitura e escrita de relações direcionadas
+
+```json
+{ "source": "directedRelation", "definitionId": "gratitude", "from": "target", "to": "actor", "ifMissing": 0 }
+```
+
+```json
+{ "type": "adjustRelation", "definitionId": "gratitude", "from": "relation.source", "to": "actor", "amount": 60 }
+```
+
+`actor` e `target` são participantes do comando ou do fato. Em uma reação, `relation.source` e `relation.target` são as pontas da instância inscrita. Elas podem ser facções para igualdade de identidade e para operações entre categorias compatíveis. Distância, sobrevivência e `setReference` continuam exigindo personagens. O comando fornece o mundo à avaliação mesmo sem configurar oferta de missão.
+
+Ambas as formas direcionadas exigem uma definição `unique: true` e validam as categorias das pontas. `ifMissing` é um valor finito usado somente quando a relação está ausente. Sem ele, a ausência gera erro. A leitura não cria a relação. `adjustRelation` soma à intensidade se o vínculo existe ou o cria com a quantidade declarada se estiver ausente. Nos dois caminhos, os limites declarados na definição são aplicados. Relações invertidas e tipos diferentes entre as mesmas pontas são independentes. A criação por reação não confere procedência de montagem à relação.
+
+### Recursos e integridade de uma troca
+
+`CharacterConfig.resources` e `characters[].resources` em uma composição configuram saldos da instância. A criação copia os saldos e `CharacterView.resources` devolve uma fotografia congelada. Uma chave ausente representa estoque disponível zero. Os saldos são inteiros seguros ≥ 0. As chaves começam por letra ASCII, aceitam letras, dígitos, hífen e sublinhado e excluem nomes próprios de `Object.prototype`.
+
+```json
+{
+  "type": "transfer",
+  "legs": [
+    { "from": "actor", "to": "target", "resource": "token", "amount": 2 },
+    { "from": "target", "to": "actor", "resource": "rope", "amount": 1 }
+  ],
+  "message": "Confira o pagamento e o estoque."
+}
+```
+
+`transfer` é a única operação do resultado que a contém e só pode aparecer em resultados de eventos. Uma oferta declara pelo menos uma perna, com quantidade inteira segura e positiva, participantes diferentes e cada recurso em uma única perna. A engine calcula os débitos e créditos antes da primeira escrita. Estoque insuficiente, soma fora do intervalo seguro ou ator e alvo concretamente iguais retornam `executed: false`, `reason: "transferUnavailable"` e a mensagem opcional. O sorteio do resultado já pode ter ocorrido. A recusa não movimenta saldo nem emite fato. No sucesso, a auditoria registra os valores anteriores e posteriores de cada participante na operação. A garantia abrange o acordo material. Uma falha de configuração em uma reação posterior continua sujeita aos limites de rollback descritos nas versões anteriores.
+
+### Prévia da interação e compatibilidade
+
+`world.query.interaction(actorId, targetId)` usa o mesmo seletor e a mesma ordem de associações de `interact`. Retorna `{ eventId }` congelado, ou `undefined` quando nenhum `when` se aplica. IDs inválidos ou de categoria incompatível geram erro. A consulta não valida `conditions`, não reserva estoque, não usa RNG e não registra auditoria. Isso permite apresentar o preço selecionado antes da confirmação. A execução volta a avaliar o estado e as condições.
+
+Os três cenários anteriores conservam seus eventos e controle de missões. Nomes, preços, gratidão, mandato da balsa e a decisão de conceder reputação são conteúdo do jogo. Os recursos são fungíveis e ficam com personagens. Conhecimento usa distância no momento do fato e os vínculos só duram a partida. Permanecem o polling legado, a ordem de aplicação entre regras que disputam estado e a ausência de transação global. O protótipo apresenta ofertas de preço determinístico, com um único resultado por oferta de venda.

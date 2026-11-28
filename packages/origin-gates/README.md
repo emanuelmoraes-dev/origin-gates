@@ -1,6 +1,6 @@
 # Origin Gates — consumidor da engine
 
-Este workspace contém somente conteúdo, adaptação e apresentação do jogo. Sua dependência `@origin-gates/narrative-engine: 0.4.2` é resolvida pelo npm workspace e consumida pelo export público compilado.
+Este workspace contém conteúdo, adaptação e apresentação do jogo. Sua dependência `@origin-gates/narrative-engine: 0.5.0` é resolvida pelo npm workspace e consumida pelo export público compilado.
 
 Na raiz, `npm run dev` mantém a compilação da engine e o Vite ativos. `npm run build --workspace=@origin-gates/game` e `npm test --workspace=@origin-gates/game` também constroem a dependência primeiro.
 
@@ -11,12 +11,15 @@ WASD ou setas movem um tile por pressionamento. Espaço interage com um personag
 - **01 — Campo de treinamento:** aproxime-se do Guardião. Há 50% de acerto e 50% de esquiva; acertos causam 10 HP. Vermelho/branco são feedback temporário. Mortos desaparecem e deixam de bloquear o tile.
 - **02 — Lealdades rivais:** aceite uma missão de um representante, elimine o alvo e volte ao contratante para entregar. Há uma missão pendente por representante, missões simultâneas e repetição com novos alvos. Reputações começam em 50; entregar soma 20 ao contratante e subtrai 15 ao adversário, entre 0–100. Abaixo de 20, novas missões são recusadas. Bônus de dano usa a reputação posterior à entrega e acumula até 50.
 - **03 — Reatividade social:** ataque a vítima. Acerto e esquiva admitidos produzem `attackAttempted`. A fica hostil ao agressor; B–E permanecem neutros conforme intensidade, ausência, distância ou direção do vínculo. Limiar 70 e alcance Manhattan 3, inclusivos, continuam nos dados. Não há perseguição ou contra-ataque.
+- **04 — Cais da Estiva.** Você chega com seis fichas e uma corda. Do ponto inicial, aponte → para Tranca, ↓ para Lia ou ← para Dora. Veja a ação ao pé do mapa e confirme com Espaço. Quando há vários vizinhos, o cais espera sua escolha. Lia pode rever o preço, Nilo pode ficar hostil e a balsa reconhece cordas efetivamente entregues. [Percursos e contrafactuais](../../docs/EXP-001.md).
 
 ## Editar o conteúdo
 
 `src/data/scenarios.json` configura o jogador e as composições instanciadas. `src/data/compositions.json` declara os membros, referências locais, relações iniciais e ofertas. As posições das composições são locais e somadas à origem do cenário. O jogador é um binding externo nas reputações do cenário 02.
 
 Os JSONs de objetos, eventos, missões, relações, facções e reações conservam as regras anteriores. O mapa fixo continua em `src/content/map.ts`. `src/content/originGates.ts` não monta tabelas simbólicas; essa resolução é responsabilidade da engine.
+
+Em `src/data/quay.json` ficam os preços, as condições de observação e as regras próprias do cais. As quantidades iniciais vêm das instâncias declaradas em `scenarios.json` e `compositions.json`.
 
 ## Diagnósticos
 

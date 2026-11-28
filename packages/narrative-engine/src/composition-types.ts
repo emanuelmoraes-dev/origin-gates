@@ -14,6 +14,7 @@ export interface CompositionDefinition {
   readonly characters?: readonly {
     readonly key: string; readonly definitionId: string; readonly position: Position;
     readonly label?: string; readonly faction?: CompositionReference;
+    readonly resources?: Readonly<Record<string, number>>;
     readonly interactions?: readonly InteractionBinding[];
     readonly offer?: CompositionOffer;
   }[];

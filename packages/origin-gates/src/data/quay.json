@@ -1,0 +1,110 @@
+{
+  "characters": [
+    { "id": "tollCollector", "name": "Tranca", "maxHp": 20, "color": "#de945b", "interactions": [{ "event": "quayAttack" }] },
+    { "id": "ropeMerchant", "name": "Lia", "maxHp": 100, "color": "#62caba", "attackable": false, "interactions": [{ "event": "buyRopeAtCost" }, { "event": "buyRope" }] },
+    { "id": "ferryKeeper", "name": "Dora", "maxHp": 100, "color": "#90b5f0", "attackable": false, "interactions": [{ "event": "giveRope" }] },
+    { "id": "tollPartner", "name": "Nilo", "maxHp": 100, "color": "#b8abc8", "attackable": false }
+  ],
+  "factions": [
+    { "id": "commonFerry", "name": "Balsa Comum" }
+  ],
+  "relations": [
+    {
+      "id": "tollBurden", "name": "prejuízo pelo pedágio", "unique": true,
+      "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": ["witnessThreatRemoved"]
+    },
+    {
+      "id": "gratitude", "name": "gratidão", "unique": true, "intensity": { "min": 0, "max": 100 },
+      "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": []
+    },
+    {
+      "id": "collectionMandate", "name": "posto de coleta", "unique": true,
+      "sourceKinds": ["faction"], "targetKinds": ["character"], "reactions": ["recognizeContribution"]
+    }
+  ],
+  "reactions": [
+    {
+      "id": "witnessThreatRemoved", "on": "characterDied",
+      "when": [
+        { "type": "sameInstance", "left": "relation.target", "right": "target" },
+        { "type": "alive", "entity": "relation.source" },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 },
+        { "type": "compare", "left": { "source": "distance", "from": "relation.source", "to": "target" }, "operator": "lte", "right": 3 }
+      ],
+      "operations": [{ "type": "adjustRelation", "definitionId": "gratitude", "from": "relation.source", "to": "actor", "amount": 60 }]
+    },
+    {
+      "id": "recognizeContribution", "on": "ropeContributed",
+      "when": [
+        { "type": "sameInstance", "left": "relation.target", "right": "target" },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 }
+      ],
+      "operations": [{ "type": "adjustRelation", "definitionId": "reputation", "from": "relation.source", "to": "actor", "amount": 15 }]
+    }
+  ],
+  "events": [
+    {
+      "id": "quayAttack",
+      "emits": [{ "type": "attackAttempted" }, { "type": "characterDied", "on": "targetDeath" }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent", "targetAttackable"],
+      "outcomes": [
+        {
+          "id": "hit", "weight": 1,
+          "operations": [{ "type": "damage", "amount": { "source": "attribute", "key": "damage" } }],
+          "feedback": { "color": "#ef5350", "durationMs": 500, "message": "Você atingiu o cobrador." }
+        },
+        {
+          "id": "dodge", "weight": 1, "operations": [],
+          "feedback": { "color": "#ffffff", "durationMs": 500, "message": "O cobrador se esquivou." }
+        }
+      ]
+    },
+    {
+      "id": "buyRopeAtCost",
+      "when": [{
+        "type": "compare", "left": { "source": "directedRelation", "definitionId": "gratitude", "from": "target", "to": "actor", "ifMissing": 0 },
+        "operator": "gte", "right": 50
+      }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{
+        "id": "sold", "weight": 1,
+        "operations": [{
+          "type": "transfer",
+          "legs": [
+            { "from": "actor", "to": "target", "resource": "token", "amount": 2 },
+            { "from": "target", "to": "actor", "resource": "rope", "amount": 1 }
+          ],
+          "message": "Venda recusada. Confira suas fichas e o estoque de Lia."
+        }],
+        "feedback": { "color": "#62caba", "durationMs": 0, "message": "Lia lhe vendeu uma corda com desconto." }
+      }]
+    },
+    {
+      "id": "buyRope", "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{
+        "id": "sold", "weight": 1,
+        "operations": [{
+          "type": "transfer",
+          "legs": [
+            { "from": "actor", "to": "target", "resource": "token", "amount": 4 },
+            { "from": "target", "to": "actor", "resource": "rope", "amount": 1 }
+          ],
+          "message": "Venda recusada. Confira suas fichas e o estoque de Lia."
+        }],
+        "feedback": { "color": "#62caba", "durationMs": 0, "message": "Lia lhe vendeu uma corda pelo preço de balcão." }
+      }]
+    },
+    {
+      "id": "giveRope", "emits": [{ "type": "ropeContributed", "on": "transferApplied" }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{
+        "id": "received", "weight": 1,
+        "operations": [{
+          "type": "transfer", "legs": [{ "from": "actor", "to": "target", "resource": "rope", "amount": 1 }],
+          "message": "Você precisa trazer uma corda para a balsa."
+        }],
+        "feedback": { "color": "#90b5f0", "durationMs": 0, "message": "Dora recebeu uma corda para a Balsa Comum." }
+      }]
+    }
+  ]
+}

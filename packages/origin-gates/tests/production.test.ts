@@ -11,11 +11,12 @@ import relationDefinitions from '../src/data/relations.json';
 import reactionDefinitions from '../src/data/reactions.json';
 import missionDefinitions from '../src/data/missions.json';
 import factionDefinitions from '../src/data/factions.json';
+import quay from '../src/data/quay.json';
 import { approach, defeat, interactWith } from './fixtures/actions';
-const contentSnapshot = () => JSON.stringify({ scenarios, compositions, events, attack, playerDefinition, enemyDefinition, socialDefinitions, observerDefinitions, relationDefinitions, reactionDefinitions, missionDefinitions, factionDefinitions });
+const contentSnapshot = () => JSON.stringify({ scenarios, compositions, events, attack, playerDefinition, enemyDefinition, socialDefinitions, observerDefinitions, relationDefinitions, reactionDefinitions, missionDefinitions, factionDefinitions, quay });
 
 it('loads every production composition, retaining initial characters, positions and structural provenance', () => {
-  expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social']);
+  expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social', 'estiva']);
   for (const scenario of scenarios) {
     const world = createWorld(scenario.id);
     const composition = world.inspect.list('composition')[0];

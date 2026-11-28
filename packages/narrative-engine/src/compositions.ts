@@ -76,6 +76,7 @@ function prepareComposition(world: GameState, config: CompositionConfig, scope?:
     occupied.add(tile);
     const config: CharacterConfig = {
       definitionId: item.definitionId, position, label: item.label, interactions: item.interactions,
+      resources: item.resources,
       factionId: item.faction === undefined ? undefined : lookup(item.faction, 'faction')!.id,
       offer: item.offer === undefined ? undefined : {
         mission: item.offer.mission, name: item.offer.name, target: item.offer.target,

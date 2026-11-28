@@ -34,6 +34,20 @@ function member(value: unknown, values: readonly string[]) { check(typeof value 
 function ref(map: object, id: unknown) { text(id); check(Object.hasOwn(map, id), `missing reference: ${id}`); }
 function boolean(value: unknown) { check(typeof value === 'boolean', 'expected boolean'); }
 function range(min: unknown, max: unknown) { number(min); number(max); check(min <= max, 'reversed bounds'); }
+function resourceKey(value: unknown): asserts value is string {
+  text(value);
+  check(/^[A-Za-z][A-Za-z0-9_-]*$/.test(value) && !Object.hasOwn(Object.prototype, value), 'invalid resource key');
+}
+function quantity(value: unknown, minimum: number) {
+  number(value);
+  check(Number.isSafeInteger(value) && value >= minimum, `resource quantity must be a safe integer >= ${minimum}`);
+}
+export function validateResources(value: unknown) {
+  for (const [key, amount] of Object.entries(object(value))) {
+    resourceKey(key);
+    quantity(amount, 0);
+  }
+}
 const roles = ['faction', 'opponent'];
 const participants = ['actor', 'target', 'relation.source', 'relation.target'];
 const statuses = ['available', 'active', 'ready', 'completed'];
@@ -55,11 +69,21 @@ export function ownData<T>(value: T, seen = new WeakSet<object>()): T {
 export function validatePosition(value: unknown): void {
   const p = object(value); number(p.x); number(p.y); check(Number.isInteger(p.x) && Number.isInteger(p.y), 'position must use integer tiles');
 }
+function directedRule(data: Data, catalog: DefinitionCatalog): void {
+  ref(catalog.relations, data.definitionId);
+  const definition = catalog.relations[data.definitionId as string];
+  check(definition.unique, 'directed relation access requires a unique relation type');
+  for (const [endpoint, kinds] of [[data.from, definition.sourceKinds], [data.to, definition.targetKinds]] as const) {
+    member(endpoint, participants);
+    if (endpoint === 'actor' || endpoint === 'target') check(kinds.includes('character'), 'incompatible directed relation participant');
+  }
+}
 function valueRule(raw: unknown, catalog: DefinitionCatalog): void {
   if (typeof raw === 'number') { number(raw); return; }
   const v = object(raw);
   switch (v.source) {
     case 'attribute': text(v.key); return;
+    case 'directedRelation': directedRule(v, catalog); if (v.ifMissing !== undefined) number(v.ifMissing); return;
     case 'relation': member(v.faction, roles); ref(catalog.relations, 'reputation'); return;
     case 'missionTargetHp': case 'relationIntensity': return;
     case 'distance': member(v.from, participants); member(v.to, participants); return;
@@ -82,7 +106,23 @@ function conditionRule(raw: unknown, catalog: DefinitionCatalog): void {
 function operationRule(raw: unknown, catalog: DefinitionCatalog): void {
   const op = object(raw);
   switch (op.type) {
+    case 'transfer': {
+      if (op.message !== undefined) text(op.message);
+      const legs = list(op.legs);
+      check(legs.length > 0, 'empty transfer');
+      const resources = new Set<string>();
+      for (const item of legs) {
+        const leg = object(item);
+        member(leg.from, ['actor', 'target']); member(leg.to, ['actor', 'target']);
+        check(leg.from !== leg.to, 'transfer endpoints must differ');
+        resourceKey(leg.resource); quantity(leg.amount, 1);
+        check(!resources.has(leg.resource), 'duplicate resource in transfer');
+        resources.add(leg.resource);
+      }
+      return;
+    }
     case 'damage': valueRule(op.amount, catalog); return;
+    case 'adjustRelation': directedRule(op, catalog); number(op.amount); return;
     case 'relation': member(op.faction, roles); number(op.amount); ref(catalog.relations, 'reputation'); return;
     case 'attributeReward':
       text(op.key); number(op.max); valueRule(op.value, catalog);
@@ -147,6 +187,7 @@ function validateComposition(definition: CompositionDefinition, catalog: Definit
   for (const item of definition.characters ?? []) {
     ref(catalog.characters, item.definitionId); validatePosition(item.position);
     if (item.label !== undefined) check(typeof item.label === 'string', 'invalid label');
+    if (item.resources !== undefined) validateResources(item.resources);
     if (item.interactions !== undefined) validateInteractions(item.interactions, catalog);
     if (item.faction !== undefined) compatible(item.faction, ['faction']);
     check(!catalog.characters[item.definitionId].offer || item.offer !== undefined, 'composition member requires an explicit local offer');
@@ -183,12 +224,17 @@ function validate(catalog: DefinitionCatalog) {
   for (const definition of Object.values(catalog.events)) {
     for (const c of list(definition.when ?? [])) conditionRule(c, catalog);
     for (const c of list(definition.conditions)) conditionRule(c, catalog);
-    for (const raw of list(definition.emits ?? [])) text(object(raw).type);
+    for (const raw of list(definition.emits ?? [])) {
+      const emission = object(raw); text(emission.type);
+      if (emission.on !== undefined) member(emission.on, ['targetDeath', 'transferApplied']);
+    }
     const outcomes = list(definition.outcomes); check(outcomes.length, 'empty outcomes');
     let total = 0;
     for (const raw of outcomes) {
       const outcome = object(raw); text(outcome.id); number(outcome.weight); check(outcome.weight > 0, 'weight must be positive'); total += outcome.weight;
-      for (const op of list(outcome.operations)) operationRule(op, catalog);
+      const operations = list(outcome.operations);
+      check(operations.length === 1 || !operations.some(op => object(op).type === 'transfer'), 'transfer must be the only outcome operation');
+      for (const op of operations) operationRule(op, catalog);
       const feedback = object(outcome.feedback); text(feedback.color); text(feedback.message); number(feedback.durationMs); check(feedback.durationMs >= 0, 'negative feedback duration');
     }
     check(Number.isFinite(total), 'non-finite total weight');
@@ -196,7 +242,10 @@ function validate(catalog: DefinitionCatalog) {
   for (const definition of Object.values(catalog.reactions)) {
     text(definition.on);
     for (const c of list(definition.when)) conditionRule(c, catalog);
-    for (const op of list(definition.operations)) operationRule(op, catalog);
+    for (const op of list(definition.operations)) {
+      check(object(op).type !== 'transfer', 'transfer requires a command outcome');
+      operationRule(op, catalog);
+    }
   }
   for (const definition of Object.values(catalog.missions)) {
     text(definition.name); member(definition.initialStatus, ['active']);

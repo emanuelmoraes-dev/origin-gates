@@ -19,7 +19,10 @@ export function dispatchFacts(world: GameState, facts: readonly Fact[], definiti
     world.processedFacts.add(fact);
     note(current, { category: 'fact', status: 'consumed', instanceIds: [actor.id, target.id], data: { fact, auxiliary: 'processedFacts' } });
     const visited = new Set<string>();
-    for (const subscription of world.factSubscriptions[fact.type] ?? []) {
+    // A rule may create a relation with its own subscriptions. Its first
+    // opportunity to react is the next occurrence of this fact type.
+    const subscriptions = [...(world.factSubscriptions[fact.type] ?? [])];
+    for (const subscription of subscriptions) {
       const key = JSON.stringify([subscription.relationId, subscription.ruleId]);
       if (visited.has(key)) continue;
       visited.add(key);
