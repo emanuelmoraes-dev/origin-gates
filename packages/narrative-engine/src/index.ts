@@ -25,7 +25,7 @@ export { AuditLog } from './audit.js';
 export type { AuditOptions, AuditRecord, AuditCategory, AuditValue } from './audit.js';
 export type { CharacterView, FactionView, MissionView, RelationView, RelationFilter, MissionFilter, NarrativeQueries, ReadonlyData } from './queries.js';
 export type { CompositionView, CompositionFilter } from './queries.js';
-export type { CandidateFilter } from './composition-types.js';
+export type { CandidateFilter, CompositionOwnerRef, InstantiateCompositionOperation } from './composition-types.js';
 export type { CompositionDefinition, CompositionOffer, CompositionReference, CompositionConfig } from './composition-types.js';
 export type { NarrativeReference, ReferenceInput, ResolutionContext, ResolutionErrorCode } from './references.js';
 export { parseReference, ReferenceResolutionError } from './references.js';

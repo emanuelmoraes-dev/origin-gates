@@ -101,6 +101,11 @@ export function resolve<K extends WorldInstance['kind']>(store: InstanceLookup, 
   if (!entity || entity.kind !== kind) throw new Error(`Invalid ${kind} reference: ${id}`);
   return entity as InstanceIdentity & { kind: K };
 }
+
+export function compositionOwner(world: GameState, instance: Identity): CompositionState | undefined {
+  const ownerId = instance.createdByCompositionId;
+  return ownerId === undefined ? undefined : resolve(world, ownerId, 'composition');
+}
 export interface GameState extends IdentityStore {
   scenario: string;
   readonly map: WorldMap;
@@ -138,7 +143,7 @@ export function validateReactionBindings(rule: ReactionDefinition, bindings?: Re
   for (const condition of rule.when) {
     if (typeof condition === 'string' || condition.type !== 'sameInstance') continue;
     for (const ref of [condition.left, condition.right]) {
-      if (typeof ref === 'object' && (!bindings || !Object.hasOwn(bindings, ref.binding))) {
+      if (typeof ref === 'object' && 'binding' in ref && (!bindings || !Object.hasOwn(bindings, ref.binding))) {
         throw new Error(`Missing reaction binding: ${ref.binding} (rule ${rule.id})`);
       }
     }

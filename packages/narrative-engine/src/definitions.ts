@@ -51,6 +51,12 @@ export function validateCandidateFilter(raw: unknown, catalog: DefinitionCatalog
   if (filter.alive !== undefined) boolean(filter.alive);
 }
 
+function ownerRef(raw: unknown): void {
+  const ref = object(raw);
+  check(Object.keys(ref).length === 1, 'composition owner reference requires a single compositionOf key');
+  member(ref.compositionOf, ['actor', 'target']);
+}
+
 function instantiateRule(op: Data, catalog: DefinitionCatalog) {
   ref(catalog.compositions, op.definitionId);
   if (op.message !== undefined) text(op.message);
@@ -60,6 +66,11 @@ function instantiateRule(op: Data, catalog: DefinitionCatalog) {
   for (const key of Object.keys(parameters)) check(Object.hasOwn(bindings, key), `missing event binding: ${key}`);
   for (const [key, binding] of Object.entries(bindings)) {
     check(Object.hasOwn(parameters, key), `unknown event binding: ${key}`);
+    if (typeof binding !== 'string' && Object.hasOwn(object(binding), 'compositionOf')) {
+      check(parameters[key].kind === 'composition', `event binding must accept a composition: ${key}`);
+      ownerRef(binding);
+      continue;
+    }
     check(parameters[key].kind === 'character', `event binding must accept a character: ${key}`);
     if (typeof binding === 'string') member(binding, ['actor', 'target']);
     else {
@@ -108,12 +119,27 @@ function directedRule(data: Data, catalog: DefinitionCatalog): void {
     if (endpoint === 'actor' || endpoint === 'target') check(kinds.includes('character'), 'incompatible directed relation participant');
   }
 }
-function valueRule(raw: unknown, catalog: DefinitionCatalog): void {
+function valueRule(raw: unknown, catalog: DefinitionCatalog, inComparison = false): void {
   if (typeof raw === 'number') { number(raw); return; }
   const v = object(raw);
   switch (v.source) {
     case 'attribute': text(v.key); return;
     case 'directedRelation': directedRule(v, catalog); if (v.ifMissing !== undefined) number(v.ifMissing); return;
+    case 'relationTotal': {
+      check(inComparison, 'relation total requires a comparison');
+      ref(catalog.relations, v.definitionId);
+      member(v.endpoint, ['source', 'target']);
+      const relation = catalog.relations[v.definitionId as string];
+      const kinds = v.endpoint === 'source' ? relation.sourceKinds : relation.targetKinds;
+      if (typeof v.participant === 'string') {
+        member(v.participant, ['actor', 'target']);
+        check(kinds.includes('character'), 'incompatible relation total participant');
+      } else {
+        ownerRef(v.participant);
+        check(kinds.includes('composition'), 'incompatible relation total participant');
+      }
+      return;
+    }
     case 'relation': member(v.faction, roles); ref(catalog.relations, 'reputation'); return;
     case 'missionTargetHp': case 'relationIntensity': return;
     case 'distance': member(v.from, participants); member(v.to, participants); return;
@@ -125,7 +151,7 @@ function conditionRule(raw: unknown, catalog: DefinitionCatalog, inReaction = fa
   const c = object(raw);
   if (c.message !== undefined) text(c.message);
   switch (c.type) {
-    case 'compare': valueRule(c.left, catalog); member(c.operator, ['gte', 'lte']); valueRule(c.right, catalog); return;
+    case 'compare': valueRule(c.left, catalog, true); member(c.operator, ['gte', 'lte']); valueRule(c.right, catalog, true); return;
     case 'missionStatus': for (const status of list(c.statuses)) member(status, statuses); return;
     case 'sameInstance':
       if (c.negate !== undefined) boolean(c.negate);
@@ -133,6 +159,10 @@ function conditionRule(raw: unknown, catalog: DefinitionCatalog, inReaction = fa
         if (typeof endpoint === 'string') member(endpoint, participants);
         else {
           const ref = object(endpoint);
+          if (Object.hasOwn(ref, 'compositionOf')) {
+            ownerRef(ref);
+            continue;
+          }
           check(inReaction && Object.keys(ref).length === 1, 'binding comparison requires a reaction and a single binding key');
           validateName(ref.binding);
         }

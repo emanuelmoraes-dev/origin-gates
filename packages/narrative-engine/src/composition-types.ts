@@ -44,10 +44,13 @@ export interface CandidateFilter {
   readonly alive?: boolean;
 }
 type CommandParticipant = 'actor' | 'target';
+export interface CompositionOwnerRef {
+  readonly compositionOf: CommandParticipant;
+}
 export interface InstantiateCompositionOperation {
   readonly type: 'instantiateComposition';
   readonly definitionId: string;
-  readonly bindings: Readonly<Record<string, CommandParticipant | {
+  readonly bindings: Readonly<Record<string, CommandParticipant | CompositionOwnerRef | {
     readonly choose: CandidateFilter & { readonly from: CommandParticipant };
   }>>;
   readonly message?: string;

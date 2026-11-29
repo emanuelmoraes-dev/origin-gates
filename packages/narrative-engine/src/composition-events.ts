@@ -3,7 +3,7 @@ import type { CandidateFilter, InstantiateCompositionOperation } from './composi
 import { instantiateComposition } from './compositions.js';
 import { validateCandidateFilter } from './definitions.js';
 import type { EventSample } from './events.js';
-import { resolve, type EntityState, type GameState } from './state.js';
+import { compositionOwner, resolve, type EntityState, type GameState } from './state.js';
 
 /** One candidate per concrete character, in order of first outgoing edge. */
 export function discoverCandidates(world: GameState, sourceId: string, filter: CandidateFilter): EntityState[] {
@@ -26,6 +26,13 @@ export function instantiateForEvent(world: GameState, operation: InstantiateComp
   for (const [parameter, source] of Object.entries(operation.bindings)) {
     if (typeof source === 'string') {
       bindings[parameter] = participants[source].id;
+      continue;
+    }
+    if ('compositionOf' in source) {
+      const participant = participants[source.compositionOf];
+      const owner = compositionOwner(world, participant);
+      if (!owner) return { executed: false, reason: 'missingCompositionOwner', message: operation.message } as const;
+      bindings[parameter] = owner.id;
       continue;
     }
     const { from, ...filter } = source.choose;

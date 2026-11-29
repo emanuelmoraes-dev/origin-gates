@@ -3,6 +3,7 @@ import { createWorld, scenarios } from '../content/originGates';
 import type { CharacterView, NarrativeWorld, WorldMap } from '@origin-gates/narrative-engine';
 import { quayPanel } from './quay';
 import { saltPassPanel } from './saltPass';
+import { portalPanel } from './portal';
 
 const TILE = 48;
 const MAP_X = 24;
@@ -21,6 +22,11 @@ const scenarioPanels: Partial<Record<string, {
     render: saltPassPanel,
     introduction: 'Aponte para Iara ou para uma das feras. Espaço confirma sua escolha.',
     defeated: target => `A trilha de ${target.label ?? target.name} está livre.`,
+  },
+  portal: {
+    render: portalPanel,
+    introduction: 'Nara oferece um acordo em cada posto. O portal abre quando as duas margens estiverem livres.',
+    defeated: () => 'Uma ameaça foi eliminada. Confira as margens no painel.',
   },
 };
 

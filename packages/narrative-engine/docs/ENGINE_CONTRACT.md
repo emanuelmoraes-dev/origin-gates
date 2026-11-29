@@ -778,3 +778,29 @@ Dentro de `reaction.when`, os lados de `sameInstance` aceitam `{ "binding": "nom
 Uma composição que cria uma relação desse tipo deve declarar o parâmetro usado pela regra. A preparação e a fábrica de relações também verificam o contexto antes da alocação ou inscrição. Criar a relação individualmente sem o contexto exigido é erro. O despacho continua síncrono, por tipo de fato e por relação inscrita. As guardas de emissão e a ausência de cascata permanecem iguais à 0.5.0.
 
 A distinção entre situação resolvida, autoria aceita, crédito e recebimento pertence aos dados. O experimento usa a intensidade 1/0 de uma relação para indicar vigência e outro vínculo para a quantidade de fichas devida. A transferência bem-sucedida emite o recibo que permite baixar o crédito. Missões legadas continuam usando seus próprios eventos e consultas. No jogo, somente cenários com missões habilitadas solicitam seu polling.
+
+## Procedência e compromissos independentes — 0.7.0
+
+A operação `instantiateComposition` aceita um binding como `{ "compositionOf": "target" }`. `actor` e `target` identificam os personagens do comando. O valor capturado é o ID canônico de sua composição criadora, obtido por `createdByCompositionId`. O parâmetro deve aceitar `composition`. A operação retorna `missingCompositionOwner` se o personagem foi criado fora de uma composição. A recusa antecede a montagem, a inscrição de reações e a emissão de fatos. As seleções por `choose` continuam limitadas a personagens. A montagem continua exclusiva e passa pela preparação e pela revalidação da 0.6.0.
+
+`sameInstance` também aceita `{ "compositionOf": "actor" }` ou `{ "compositionOf": "target" }` em qualquer lado. Numa reação, resolve os personagens do fato. A comparação pode pôr essa procedência de um lado e `{ "binding": "nome" }` do outro. O binding continua pertencendo à composição que criou a relação inscrita. Se faltar a procedência de um participante, a condição é falsa, inclusive com `negate`. Os dois IDs resolvidos aparecem no trace quando disponíveis.
+
+Uma comparação numérica pode somar as intensidades das relações de um tipo numa ponta específica.
+
+```json
+{
+  "type": "compare",
+  "left": {
+    "source": "relationTotal",
+    "definitionId": "portalObstruction",
+    "endpoint": "target",
+    "participant": "target"
+  },
+  "operator": "lte",
+  "right": 0
+}
+```
+
+`endpoint` seleciona a origem (`source`) ou o destino (`target`) da relação. `participant` seleciona o personagem `actor` ou `target`, ou sua composição por `compositionOf`. O registro valida que a definição autoriza essa categoria na ponta escolhida. Com um participante válido e sem relações, o total é zero. Sem composição criadora quando essa referência é solicitada, a comparação é falsa. O valor é calculado na hora a partir do registro relacional, inclusive em prévias por `when`; uma prévia continua sem RNG, inscrições ou auditoria.
+
+O EXP-003 usa uma relação por problema para registrar o bloqueio. O acordo é uma composição criada na aceitação com bindings para responsável, executor, posto e problema. Sua relação de estado tem a chave única posto → executor. O posto dá ao comando um endereço preciso para assinatura e pagamento. O fato de resolução informa quem resolveu e qual personagem da composição foi afetado. Um recibo após transferência bem-sucedida identifica o executor e o posto, e só baixa a relação correspondente. Nomes de fatos, remuneração, critérios de autoria, estados relacionais e requisitos da passagem pertencem aos dados do jogo. As regras continuam sem emitir fatos em cascata.

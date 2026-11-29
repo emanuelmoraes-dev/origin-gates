@@ -1,0 +1,176 @@
+{
+  "characters": [
+    { "id": "portalKeeper", "name": "Nara", "maxHp": 100, "color": "#95bdb8", "attackable": false, "interactions": [{ "event": "portalExplain" }] },
+    { "id": "portalGate", "name": "Portal", "maxHp": 100, "color": "#a791ec", "attackable": false, "interactions": [{ "event": "portalCross" }] },
+    { "id": "portalDesk", "name": "Posto", "maxHp": 100, "color": "#8fb1c7", "attackable": false,
+      "interactions": [{ "event": "portalPay" }, { "event": "portalSign" }, { "event": "portalReview" }] },
+    { "id": "portalThreat", "name": "Fera", "maxHp": 20, "color": "#c58768", "interactions": [{ "event": "portalClear" }] },
+    { "id": "portalTechnician", "name": "Técnico", "maxHp": 100, "color": "#d0b578", "attackable": false, "interactions": [{ "event": "portalRepair" }] }
+  ],
+  "relations": [
+    { "id": "delegatedBy", "name": "posto delegado por", "unique": true, "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": [] },
+    { "id": "managedPassage", "name": "passagem sob guarda", "unique": true, "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": [] },
+    { "id": "repairService", "name": "responsável pelo reparo", "unique": true, "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": [] },
+    { "id": "portalObstruction", "name": "bloqueio da passagem", "unique": true, "sourceKinds": ["composition"], "targetKinds": ["character"],
+      "intensity": { "min": 0, "max": 1 }, "reactions": ["portalUnblock"] },
+    { "id": "portalAgreementState", "name": "situação do acordo", "unique": true, "sourceKinds": ["character"], "targetKinds": ["character"],
+      "intensity": { "min": 0, "max": 3 }, "reactions": ["portalCredit", "portalClose", "portalSettle"] }
+  ],
+  "compositions": [
+    {
+      "id": "portalSite",
+      "characters": [
+        { "key": "gate", "definitionId": "portalGate", "position": { "x": 4, "y": 4 } },
+        { "key": "keeper", "definitionId": "portalKeeper", "position": { "x": 4, "y": 7 } }
+      ],
+      "relations": [{ "definitionId": "managedPassage", "source": "keeper", "target": "gate", "intensity": 1 }]
+    },
+    {
+      "id": "portalInterdiction",
+      "parameters": { "issuer": { "kind": "character" }, "gate": { "kind": "character" } },
+      "characters": [
+        { "key": "desk", "definitionId": "portalDesk", "position": { "x": 0, "y": 0 }, "resources": { "token": 2 } },
+        { "key": "obstacle", "definitionId": "portalThreat", "position": { "x": 0, "y": 2 } }
+      ],
+      "relations": [
+        { "definitionId": "delegatedBy", "source": "desk", "target": { "parameter": "issuer" }, "intensity": 1 },
+        { "definitionId": "portalObstruction", "source": "self", "target": { "parameter": "gate" }, "intensity": 1 }
+      ]
+    },
+    {
+      "id": "portalBreakdown",
+      "parameters": { "issuer": { "kind": "character" }, "gate": { "kind": "character" } },
+      "characters": [
+        { "key": "desk", "definitionId": "portalDesk", "position": { "x": 0, "y": 0 }, "resources": { "token": 2 } },
+        { "key": "obstacle", "definitionId": "portalTechnician", "position": { "x": 0, "y": 2 } }
+      ],
+      "relations": [
+        { "definitionId": "delegatedBy", "source": "desk", "target": { "parameter": "issuer" }, "intensity": 1 },
+        { "definitionId": "portalObstruction", "source": "self", "target": { "parameter": "gate" }, "intensity": 1 },
+        { "definitionId": "repairService", "source": "desk", "target": "obstacle", "intensity": 1 }
+      ]
+    },
+    {
+      "id": "portalAgreement",
+      "parameters": { "issuer": { "kind": "character" }, "executor": { "kind": "character" }, "desk": { "kind": "character" }, "problem": { "kind": "composition" } },
+      "relations": [
+        { "definitionId": "portalAgreementState", "source": { "parameter": "desk" }, "target": { "parameter": "executor" }, "intensity": 1 }
+      ]
+    }
+  ],
+  "reactions": [
+    {
+      "id": "portalUnblock", "on": "portalProblemResolved",
+      "when": [
+        { "type": "sameInstance", "left": { "compositionOf": "target" }, "right": "relation.source" },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 }
+      ],
+      "operations": [
+        { "type": "adjustRelation", "definitionId": "portalObstruction", "from": "relation.source", "to": "relation.target", "amount": -1 }
+      ]
+    },
+    {
+      "id": "portalCredit", "on": "portalProblemResolved",
+      "when": [
+        { "type": "sameInstance", "left": { "compositionOf": "target" }, "right": { "binding": "problem" } },
+        { "type": "sameInstance", "left": "actor", "right": "relation.target" },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "lte", "right": 1 }
+      ],
+      "operations": [
+        { "type": "adjustRelation", "definitionId": "portalAgreementState", "from": "relation.source", "to": "relation.target", "amount": 1 }
+      ]
+    },
+    {
+      "id": "portalClose", "on": "portalProblemResolved",
+      "when": [
+        { "type": "sameInstance", "left": { "compositionOf": "target" }, "right": { "binding": "problem" } },
+        { "type": "sameInstance", "left": "actor", "right": "relation.target", "negate": true },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "lte", "right": 1 }
+      ],
+      "operations": [
+        { "type": "adjustRelation", "definitionId": "portalAgreementState", "from": "relation.source", "to": "relation.target", "amount": -1 }
+      ]
+    },
+    {
+      "id": "portalSettle", "on": "portalPaymentApplied",
+      "when": [
+        { "type": "sameInstance", "left": "target", "right": "relation.source" },
+        { "type": "sameInstance", "left": "actor", "right": "relation.target" },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 2 },
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "lte", "right": 2 }
+      ],
+      "operations": [
+        { "type": "adjustRelation", "definitionId": "portalAgreementState", "from": "relation.source", "to": "relation.target", "amount": 1 }
+      ]
+    }
+  ],
+  "events": [
+    {
+      "id": "portalExplain", "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{ "id": "explained", "weight": 1, "operations": [],
+        "feedback": { "color": "#95bdb8", "durationMs": 0, "message": "Nara administra os dois postos. Resolva os dois problemas para liberar o portal. Os acordos são opcionais." } }]
+    },
+    {
+      "id": "portalCross",
+      "when": [{ "type": "compare", "left": { "source": "relationTotal", "definitionId": "managedPassage", "endpoint": "target", "participant": "target" }, "operator": "gte", "right": 1 }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent",
+        { "type": "compare", "left": { "source": "relationTotal", "definitionId": "portalObstruction", "endpoint": "target", "participant": "target" }, "operator": "lte", "right": 0,
+          "message": "A travessia está interditada até que as duas margens estejam livres." }],
+      "outcomes": [{ "id": "admitted", "weight": 1, "operations": [],
+        "feedback": { "color": "#a791ec", "durationMs": 0, "message": "Travessia autorizada. As duas margens estão livres." } }]
+    },
+    {
+      "id": "portalSign",
+      "when": [
+        { "type": "compare", "left": { "source": "relationTotal", "definitionId": "delegatedBy", "endpoint": "source", "participant": "target" }, "operator": "gte", "right": 1 },
+        { "type": "compare", "left": { "source": "directedRelation", "definitionId": "portalAgreementState", "from": "target", "to": "actor", "ifMissing": -1 }, "operator": "lte", "right": -1 },
+        { "type": "compare", "left": { "source": "relationTotal", "definitionId": "portalObstruction", "endpoint": "source", "participant": { "compositionOf": "target" } }, "operator": "gte", "right": 1 }
+      ],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{ "id": "signed", "weight": 1, "operations": [
+        { "type": "instantiateComposition", "definitionId": "portalAgreement",
+          "bindings": { "executor": "actor", "desk": "target", "problem": { "compositionOf": "target" },
+            "issuer": { "choose": { "from": "target", "relation": "delegatedBy", "alive": true } } },
+          "message": "Nenhum responsável está disponível para firmar o acordo." }
+      ], "feedback": { "color": "#8fb1c7", "durationMs": 0, "message": "Acordo com Nara registrado neste posto. Ela oferece duas fichas pela resolução deste problema." } }]
+    },
+    {
+      "id": "portalReview", "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{ "id": "consulted", "weight": 1, "operations": [],
+        "feedback": { "color": "#8fb1c7", "durationMs": 0, "message": "Nenhum novo serviço neste posto. Confira a situação da margem no painel." } }]
+    },
+    {
+      "id": "portalPay",
+      "when": [
+        { "type": "compare", "left": { "source": "directedRelation", "definitionId": "portalAgreementState", "from": "target", "to": "actor", "ifMissing": -1 }, "operator": "gte", "right": 2 },
+        { "type": "compare", "left": { "source": "directedRelation", "definitionId": "portalAgreementState", "from": "target", "to": "actor", "ifMissing": -1 }, "operator": "lte", "right": 2 }
+      ],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "emits": [{ "type": "portalPaymentApplied", "on": "transferApplied" }],
+      "outcomes": [{ "id": "paid", "weight": 1, "operations": [
+        { "type": "transfer", "legs": [{ "from": "target", "to": "actor", "resource": "token", "amount": 2 }],
+          "message": "O caixa deste posto não cobre o pagamento. Seu crédito continua registrado." }
+      ], "feedback": { "color": "#8fb1c7", "durationMs": 0, "message": "Duas fichas recebidas pelo acordo desta margem." } }]
+    },
+    {
+      "id": "portalClear", "conditions": ["actorAlive", "targetAlive", "adjacent", "targetAttackable"],
+      "emits": [{ "type": "characterDied", "on": "targetDeath" }, { "type": "portalProblemResolved", "on": "targetDeath" }],
+      "outcomes": [{ "id": "hit", "weight": 1, "operations": [{ "type": "damage", "amount": { "source": "attribute", "key": "damage" } }],
+        "feedback": { "color": "#ef5350", "durationMs": 500, "message": "A fera foi atingida." } }]
+    },
+    {
+      "id": "portalRepair",
+      "when": [{ "type": "compare", "left": { "source": "relationTotal", "definitionId": "repairService", "endpoint": "target", "participant": "target" }, "operator": "gte", "right": 1 }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent",
+        { "type": "compare", "left": { "source": "relationTotal", "definitionId": "portalObstruction", "endpoint": "source", "participant": { "compositionOf": "target" } },
+          "operator": "gte", "right": 1, "message": "O componente desta margem já funciona." }],
+      "emits": [{ "type": "portalProblemResolved", "on": "transferApplied" }],
+      "outcomes": [{ "id": "repaired", "weight": 1, "operations": [
+        { "type": "transfer", "legs": [{ "from": "actor", "to": "target", "resource": "alloy", "amount": 1 }],
+          "message": "Você precisa de uma peça de liga para este reparo." }
+      ], "feedback": { "color": "#d0b578", "durationMs": 0, "message": "A peça foi entregue. O componente desta margem voltou a funcionar." } }]
+    }
+  ]
+}

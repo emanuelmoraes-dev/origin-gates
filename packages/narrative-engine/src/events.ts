@@ -1,22 +1,24 @@
 import { createCharacterInstance } from './instances.js';
 import { instantiateForEvent } from './composition-events.js';
-import type { InstantiateCompositionOperation } from './composition-types.js';
+import type { CompositionOwnerRef, InstantiateCompositionOperation } from './composition-types.js';
 import { transferResources, type TransferOperation } from './resources.js';
-import { addRelationDelta, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
+import { addRelationDelta, compositionOwner, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 
 type BasicCondition = 'actorAlive' | 'targetAlive' | 'adjacent' | 'targetAttackable';
 type ParticipantRef = 'actor' | 'target' | 'relation.source' | 'relation.target';
-type IdentityRef = ParticipantRef | { readonly binding: string };
+type IdentityRef = ParticipantRef | CompositionOwnerRef | { readonly binding: string };
 interface DirectedRelation { definitionId: string; from: ParticipantRef; to: ParticipantRef }
 type Value = number | { source: 'attribute'; key: string } | { source: 'relation'; faction: 'faction' | 'opponent' } | { source: 'missionTargetHp' }
   | { source: 'relationIntensity' } | { source: 'distance'; from: ParticipantRef; to: ParticipantRef }
   | ({ source: 'directedRelation'; ifMissing?: number } & DirectedRelation);
+type ComparisonValue = Value
+  | { source: 'relationTotal'; definitionId: string; endpoint: 'source' | 'target'; participant: 'actor' | 'target' | CompositionOwnerRef };
 export interface Fact { readonly type: string; readonly actorId: string; readonly targetId: string }
 export interface ReactionContext { world: GameState; fact: Fact; relationId: string }
 export interface ReactionDefinition { id: string; on: string; when: readonly Condition[]; operations: readonly Operation[] }
 export type Condition = BasicCondition
-  | { type: 'compare'; left: Value; operator: 'gte' | 'lte'; right: Value; message?: string }
+  | { type: 'compare'; left: ComparisonValue; operator: 'gte' | 'lte'; right: ComparisonValue; message?: string }
   | { type: 'missionStatus'; statuses: MissionStatus[]; message?: string }
   | { type: 'sameInstance'; left: IdentityRef; right: IdentityRef; negate?: boolean; message?: string }
   | { type: 'alive'; entity: ParticipantRef; message?: string }
@@ -45,7 +47,7 @@ export interface EventDefinition {
   }[];
 }
 export type EventResult =
-  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate'; message?: string }
+  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner'; message?: string }
   | { executed: true; eventId: string; outcomeId: string; damage: number; targetHp: number; killed: boolean; feedback: Feedback; facts: readonly Fact[] };
 
 type Refusal = Extract<EventResult, { executed: false }>;
@@ -90,11 +92,14 @@ function character(ref: ParticipantRef, actor: EntityState, target: EntityState,
   if (entity.kind !== 'character') throw new Error(`Invalid character reference: ${entity.id}`);
   return entity;
 }
-function comparisonId(ref: IdentityRef, actor: EntityState, target: EntityState, reaction?: ReactionContext): string {
+function comparisonId(ref: IdentityRef, actor: EntityState, target: EntityState, world: GameState | undefined, reaction?: ReactionContext): string | undefined {
   if (typeof ref === 'string') return participant(ref, actor, target, reaction).id;
+  if ('compositionOf' in ref) {
+    if (!world) throw new Error('Composition ownership requires world context');
+    return compositionOwner(world, ref.compositionOf === 'actor' ? actor : target)?.id;
+  }
   const ctx = requireReaction(reaction);
-  const { createdByCompositionId } = resolve(ctx.world, ctx.relationId, 'relation');
-  const owner = createdByCompositionId && resolve(ctx.world, createdByCompositionId, 'composition');
+  const owner = compositionOwner(ctx.world, resolve(ctx.world, ctx.relationId, 'relation'));
   if (!owner || !Object.hasOwn(owner.bindings, ref.binding)) throw new Error(`Missing reaction binding: ${ref.binding}`);
   const id = owner.bindings[ref.binding];
   if (!Object.hasOwn(ctx.world.instances, id)) throw new Error(`Invalid bound instance: ${id}`);
@@ -135,6 +140,17 @@ function read(value: Value, actor: EntityState, target: EntityState, context?: R
   if (!mission) throw new Error('Missing mission instance');
   return resolve(ctx.world, mission.targetId, 'character').hp;
 }
+
+function readComparison(value: ComparisonValue, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext): number | undefined {
+  if (typeof value === 'number' || value.source !== 'relationTotal') return read(value, actor, target, context, reaction);
+  const world = context?.world ?? reaction?.world;
+  if (!world) throw new Error('Relation totals require world context');
+  const id = comparisonId(value.participant, actor, target, world, reaction);
+  if (id === undefined) return undefined;
+  const endpoint = value.endpoint === 'source' ? 'sourceId' : 'targetId';
+  return world.relationInstances.reduce((sum, relation) =>
+    relation.definitionId === value.definitionId && relation[endpoint] === id ? sum + relation.intensity : sum, 0);
+}
 export function matches(condition: Condition, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope): boolean {
   return audited(auditSource(context?.world ?? reaction?.world ?? {}, scope), { category: 'condition', instanceIds: [actor.id, target.id, ...(reaction ? [reaction.relationId] : []), ...(context?.missionId ? [context.missionId] : [])], data: { condition } }, current => evaluateCondition(condition, actor, target, context, reaction, current), passed => passed ? 'accepted' : 'rejected');
 }
@@ -148,15 +164,19 @@ export function evaluateCondition(condition: Condition, actor: EntityState, targ
     }
   }
   if (condition.type === 'compare') {
-    const left = read(condition.left, actor, target, context, reaction);
-    const right = read(condition.right, actor, target, context, reaction);
+    const left = readComparison(condition.left, actor, target, context, reaction);
+    const right = readComparison(condition.right, actor, target, context, reaction);
     note(scope, { category: 'condition', status: 'evaluated', data: { left, right, operator: condition.operator } });
+    if (left === undefined || right === undefined) return false;
     return condition.operator === 'gte' ? left >= right : left <= right;
   }
   if (condition.type === 'sameInstance') {
-    const left = comparisonId(condition.left, actor, target, reaction);
-    const right = comparisonId(condition.right, actor, target, reaction);
-    note(scope, { category: 'condition', status: 'evaluated', instanceIds: [left, right], data: { left, right, ...(condition.negate === undefined ? {} : { negate: condition.negate }) } });
+    const world = context?.world ?? reaction?.world;
+    const left = comparisonId(condition.left, actor, target, world, reaction);
+    const right = comparisonId(condition.right, actor, target, world, reaction);
+    const instanceIds = [left, right].filter(id => id !== undefined);
+    note(scope, { category: 'condition', status: 'evaluated', instanceIds, data: { left, right, ...(condition.negate === undefined ? {} : { negate: condition.negate }) } });
+    if (left === undefined || right === undefined) return false;
     return condition.negate ? left !== right : left === right;
   }
   if (condition.type === 'alive') {

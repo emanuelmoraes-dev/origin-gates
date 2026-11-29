@@ -13,19 +13,25 @@ import missionDefinitions from '../src/data/missions.json';
 import factionDefinitions from '../src/data/factions.json';
 import quay from '../src/data/quay.json';
 import salinas from '../src/data/salinas.json';
+import portal from '../src/data/portal.json';
 import { approach, defeat, interactWith } from './fixtures/actions';
-const contentSnapshot = () => JSON.stringify({ scenarios, compositions, events, attack, playerDefinition, enemyDefinition, socialDefinitions, observerDefinitions, relationDefinitions, reactionDefinitions, missionDefinitions, factionDefinitions, quay, salinas });
+const contentSnapshot = () => JSON.stringify({ scenarios, compositions, events, attack, playerDefinition, enemyDefinition, socialDefinitions, observerDefinitions, relationDefinitions, reactionDefinitions, missionDefinitions, factionDefinitions, quay, salinas, portal });
 
 it('loads every production composition, retaining initial characters, positions and structural provenance', () => {
-  expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social', 'estiva', 'salinas']);
+  expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social', 'estiva', 'salinas', 'portal']);
   for (const scenario of scenarios) {
-    const world = createWorld(scenario.id);
-    const composition = world.inspect.list('composition')[0];
-    expect(composition.definitionId).toBe(scenario.compositions[0].definitionId);
-    expect(world.query.characters().map(c => c.position)).toEqual([scenario.player.position, ...(compositions.find(c => c.id === composition.definitionId)!.characters.map(c => ({ x: c.position.x + scenario.compositions[0].origin.x, y: c.position.y + scenario.compositions[0].origin.y })))]);
-    expect(world.query.characters().filter(c => c.id !== world.player.id).every(c => c.createdByCompositionId === composition.id)).toBe(true);
-    expect(world.query.factions().every(c => c.createdByCompositionId === composition.id)).toBe(true);
-    expect(world.query.relations().every(c => c.createdByCompositionId === composition.id)).toBe(true);
+    const world = createWorld(scenario.id, {}, () => 0);
+    const mounted = world.query.compositions();
+    expect(mounted.map(c => c.definitionId)).toEqual(scenario.compositions.map(c => c.definitionId));
+    const characters = scenario.compositions.flatMap(({ definitionId, origin }, index) =>
+      [...compositions, ...portal.compositions].find(c => c.id === definitionId)!.characters!.map(c => ({
+        position: { x: c.position.x + origin.x, y: c.position.y + origin.y }, createdByCompositionId: mounted[index].id,
+      })));
+    expect(world.query.characters()[0].position).toEqual(scenario.player.position);
+    expect(world.query.characters().slice(1).map(({ position, createdByCompositionId }) => ({ position, createdByCompositionId }))).toEqual(characters);
+    for (const item of [...world.query.factions(), ...world.query.relations()]) {
+      expect(mounted.some(c => c.id === item.createdByCompositionId)).toBe(true);
+    }
   }
 });
 it('production training retains movement, blocking, probability, feedback, death and dead-tile traversal', () => {
