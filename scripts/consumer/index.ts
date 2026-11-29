@@ -22,6 +22,19 @@ const character: CharacterView = world.query.character(guard.id)!;
 assert(character.hp === 90 && Object.isFrozen(character.position), 'Public query failed');
 assert(world.inspect.list('composition').length === 1, 'Public inspection failed');
 assert(world.diagnostics().instances.length === 3, 'Public export failed');
+world.registerDefinitions({
+  relations: [{ id: 'attends', name: 'Atende', sourceKinds: ['character'], targetKinds: ['character'], unique: true, reactions: [] }],
+  compositions: [{ id: 'visit', parameters: { contact: { kind: 'character' } } }],
+  events: [{ id: 'book', conditions: [], outcomes: [{ id: 'booked', weight: 1,
+    operations: [{ type: 'instantiateComposition', definitionId: 'visit', bindings: { contact: { choose: { from: 'actor', relation: 'attends', alive: true } } } }],
+    feedback: { color: '#ffffff', durationMs: 0, message: 'Marcado' },
+  }] }],
+});
+world.createRelation({ definitionId: 'attends', sourceId: world.player.id, targetId: guard.id, intensity: 1 });
+assert(world.query.candidates(world.player.id, { relation: 'attends', alive: true })[0].id === guard.id, 'Public candidate discovery failed');
+assert(world.command({ actorId: world.player.id, targetId: guard.id, eventId: 'book' }).executed, 'Public composition operation failed');
+const visits = world.query.compositions({ definitionId: 'visit', bindings: { contact: guard.id } });
+assert(visits.length === 1 && Object.isFrozen(visits[0].bindings), 'Concrete binding was not captured');
 // This uncalled function verifies readonly declarations against the packed d.ts.
 function readonlyContract(view: CharacterView) {
   // @ts-expect-error A consumer cannot mutate a query result.

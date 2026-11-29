@@ -1,4 +1,5 @@
 import type { CharacterView, NarrativeWorld } from '@origin-gates/narrative-engine';
+import { pointPrompt } from './directions';
 
 function units(amount: number, singular: string, plural: string) {
   return `${amount} ${amount === 1 ? singular : plural}`;
@@ -36,13 +37,6 @@ export function quayPanel(world: NarrativeWorld, player: CharacterView, nearby: 
   else if (target?.id === receiver.id) action = 'Espaço · Doar uma corda à balsa por meio de Dora';
   else if (target?.id === id('collector')) action = 'Espaço · Atacar Tranca, o cobrador';
   else if (target) action = `${target.name} · Sem interação disponível`;
-  else if (nearby.length) {
-    action = 'Aponte para escolher: ' + nearby.map(entity => {
-      const dx = entity.position.x - player.position.x;
-      const dy = entity.position.y - player.position.y;
-      const arrow = dx < 0 ? '←' : dx > 0 ? '→' : dy < 0 ? '↑' : '↓';
-      return `${arrow} ${entity.name}`;
-    }).join('    ');
-  }
+  else if (nearby.length) action = pointPrompt(player, nearby);
   return { action, status };
 }

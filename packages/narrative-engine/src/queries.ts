@@ -1,4 +1,7 @@
 import { ownData } from './definitions.js';
+import { discoverCandidates } from './composition-events.js';
+import type { CandidateFilter } from './composition-types.js';
+import type { CompositionState } from './state.js';
 import { findInteraction } from './interactions.js';
 import { isAdjacent, isPendingMission, resolve, type EntityState, type FactionState, type GameState, type Identity, type MissionOffer, type MissionState, type RelationState } from './state.js';
 
@@ -17,6 +20,8 @@ export type MissionView = ReadonlyData<MissionState>;
 export type RelationView = ReadonlyData<RelationState & { name: string }>;
 export interface RelationFilter { definitionId?: string; sourceId?: string; targetId?: string; participantId?: string }
 export interface MissionFilter { executorId?: string; contractorId?: string; pending?: boolean }
+export type CompositionView = ReadonlyData<CompositionState>;
+export interface CompositionFilter { definitionId?: string; bindings?: Readonly<Record<string, string>> }
 
 function characterView(entity: EntityState): CharacterView {
   const { id, definitionId, createdByCompositionId, label, position, hp, attributes, references, factionId, offer, definition } = entity;
@@ -38,6 +43,14 @@ export function createQueries(world: GameState) {
       return characterView(resolve(world, id, 'character'));
     },
     adjacent: (actorId: string): readonly CharacterView[] => Object.freeze(adjacentCharacters(world, actorId).map(characterView)),
+    candidates: (sourceId: string, filter: CandidateFilter): readonly CharacterView[] =>
+      Object.freeze(discoverCandidates(world, sourceId, filter).map(characterView)),
+    compositions: (filter: CompositionFilter = {}): readonly CompositionView[] => {
+      const bindings = Object.entries(filter.bindings ?? {});
+      return ownData(Object.values(world.instances).filter((item): item is CompositionState =>
+        item.kind === 'composition' && (filter.definitionId === undefined || item.definitionId === filter.definitionId)
+        && bindings.every(([key, id]) => Object.hasOwn(item.bindings, key) && item.bindings[key] === id)));
+    },
     /** Preview the first binding selected by when. Execution still validates all conditions and material costs. */
     interaction: (actorId: string, targetId: string): { readonly eventId: string } | undefined => {
       const actor = resolve(world, actorId, 'character');

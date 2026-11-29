@@ -38,3 +38,17 @@ export interface CompositionConfig {
   /** Only for resolving unqualified references supplied as bindings. */
   context?: ResolutionContext;
 }
+
+export interface CandidateFilter {
+  readonly relation: string;
+  readonly alive?: boolean;
+}
+type CommandParticipant = 'actor' | 'target';
+export interface InstantiateCompositionOperation {
+  readonly type: 'instantiateComposition';
+  readonly definitionId: string;
+  readonly bindings: Readonly<Record<string, CommandParticipant | {
+    readonly choose: CandidateFilter & { readonly from: CommandParticipant };
+  }>>;
+  readonly message?: string;
+}

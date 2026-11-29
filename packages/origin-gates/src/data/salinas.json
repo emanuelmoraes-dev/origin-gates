@@ -1,0 +1,122 @@
+{
+  "characters": [
+    {
+      "id": "saltGuide", "name": "Iara", "maxHp": 100, "color": "#88bacb", "attackable": false,
+      "interactions": [{ "event": "patrolPay" }, { "event": "patrolReport" }, { "event": "patrolAccept" }]
+    },
+    {
+      "id": "saltProwler", "name": "Fera das salinas", "maxHp": 20, "color": "#c58768",
+      "interactions": [{ "event": "patrolAttack" }]
+    }
+  ],
+  "relations": [
+    {
+      "id": "routeRisk", "name": "ameaça à passagem", "unique": true,
+      "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": []
+    },
+    {
+      "id": "patrolDuty", "name": "acordo de travessia", "unique": true, "intensity": { "min": 0, "max": 1 },
+      "sourceKinds": ["character"], "targetKinds": ["character"],
+      "reactions": ["honorPatrol", "closePatrol", "settlePatrol"]
+    },
+    {
+      "id": "patrolCredit", "name": "fichas a receber", "unique": true, "intensity": { "min": 0, "max": 3 },
+      "sourceKinds": ["character"], "targetKinds": ["character"], "reactions": []
+    }
+  ],
+  "compositions": [{
+    "id": "patrolAgreement",
+    "parameters": { "issuer": { "kind": "character" }, "executor": { "kind": "character" }, "subject": { "kind": "character" } },
+    "relations": [{
+      "definitionId": "patrolDuty", "source": { "parameter": "issuer" }, "target": { "parameter": "executor" }, "intensity": 1
+    }]
+  }],
+  "reactions": [
+    {
+      "id": "honorPatrol", "on": "characterDied",
+      "when": [
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 },
+        { "type": "sameInstance", "left": "target", "right": { "binding": "subject" } },
+        { "type": "sameInstance", "left": "actor", "right": "relation.target" }
+      ],
+      "operations": [
+        { "type": "adjustRelation", "definitionId": "patrolDuty", "from": "relation.source", "to": "relation.target", "amount": -1 },
+        { "type": "adjustRelation", "definitionId": "patrolCredit", "from": "relation.source", "to": "relation.target", "amount": 3 }
+      ]
+    },
+    {
+      "id": "closePatrol", "on": "characterDied",
+      "when": [
+        { "type": "compare", "left": { "source": "relationIntensity" }, "operator": "gte", "right": 1 },
+        { "type": "sameInstance", "left": "target", "right": { "binding": "subject" } },
+        { "type": "sameInstance", "left": "actor", "right": "relation.target", "negate": true }
+      ],
+      "operations": [{ "type": "adjustRelation", "definitionId": "patrolDuty", "from": "relation.source", "to": "relation.target", "amount": -1 }]
+    },
+    {
+      "id": "settlePatrol", "on": "patrolPaidOut",
+      "when": [
+        { "type": "sameInstance", "left": "target", "right": "relation.source" },
+        { "type": "sameInstance", "left": "actor", "right": "relation.target" },
+        { "type": "compare", "left": { "source": "directedRelation", "definitionId": "patrolCredit", "from": "relation.source", "to": "relation.target", "ifMissing": 0 }, "operator": "gte", "right": 3 }
+      ],
+      "operations": [{ "type": "adjustRelation", "definitionId": "patrolCredit", "from": "relation.source", "to": "relation.target", "amount": -3 }]
+    }
+  ],
+  "events": [
+    {
+      "id": "patrolAttack", "conditions": ["actorAlive", "targetAlive", "adjacent", "targetAttackable"],
+      "emits": [{ "type": "attackAttempted" }, { "type": "characterDied", "on": "targetDeath" }],
+      "outcomes": [
+        {
+          "id": "hit", "weight": 1, "operations": [{ "type": "damage", "amount": { "source": "attribute", "key": "damage" } }],
+          "feedback": { "color": "#ef5350", "durationMs": 500, "message": "Você atingiu a fera." }
+        },
+        {
+          "id": "dodge", "weight": 1, "operations": [],
+          "feedback": { "color": "#ffffff", "durationMs": 500, "message": "A fera desviou entre os sacos de sal." }
+        }
+      ]
+    },
+    {
+      "id": "patrolAccept",
+      "when": [{ "type": "compare", "left": { "source": "directedRelation", "definitionId": "patrolDuty", "from": "target", "to": "actor", "ifMissing": -1 }, "operator": "lte", "right": -1 }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{
+        "id": "agreed", "weight": 1,
+        "operations": [{
+          "type": "instantiateComposition", "definitionId": "patrolAgreement",
+          "bindings": { "issuer": "target", "executor": "actor", "subject": { "choose": { "from": "target", "relation": "routeRisk", "alive": true } } },
+          "message": "As trilhas já estão livres. Iara dispensa a escolta."
+        }],
+        "feedback": { "color": "#88bacb", "durationMs": 0, "message": "Iara anotou a trilha. Sua escolta vale três fichas se você derrotar a fera combinada." }
+      }]
+    },
+    {
+      "id": "patrolReport",
+      "when": [{ "type": "compare", "left": { "source": "directedRelation", "definitionId": "patrolDuty", "from": "target", "to": "actor", "ifMissing": -1 }, "operator": "gte", "right": 0 }],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "outcomes": [{
+        "id": "consulted", "weight": 1, "operations": [],
+        "feedback": { "color": "#88bacb", "durationMs": 0, "message": "Iara abre o livro da caravana na página do seu acordo." }
+      }]
+    },
+    {
+      "id": "patrolPay",
+      "when": [
+        { "type": "compare", "left": { "source": "directedRelation", "definitionId": "patrolDuty", "from": "target", "to": "actor", "ifMissing": 1 }, "operator": "lte", "right": 0 },
+        { "type": "compare", "left": { "source": "directedRelation", "definitionId": "patrolCredit", "from": "target", "to": "actor", "ifMissing": 0 }, "operator": "gte", "right": 3 }
+      ],
+      "conditions": ["actorAlive", "targetAlive", "adjacent"],
+      "emits": [{ "type": "patrolPaidOut", "on": "transferApplied" }],
+      "outcomes": [{
+        "id": "paid", "weight": 1,
+        "operations": [{
+          "type": "transfer", "legs": [{ "from": "target", "to": "actor", "resource": "token", "amount": 3 }],
+          "message": "O caixa da caravana não cobre o pagamento. Seu crédito continua registrado."
+        }],
+        "feedback": { "color": "#88bacb", "durationMs": 0, "message": "Iara lhe entregou três fichas pela passagem liberada." }
+      }]
+    }
+  ]
+}

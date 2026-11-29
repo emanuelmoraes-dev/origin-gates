@@ -1,10 +1,13 @@
 import { createCharacterInstance } from './instances.js';
+import { instantiateForEvent } from './composition-events.js';
+import type { InstantiateCompositionOperation } from './composition-types.js';
 import { transferResources, type TransferOperation } from './resources.js';
 import { addRelationDelta, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 
 type BasicCondition = 'actorAlive' | 'targetAlive' | 'adjacent' | 'targetAttackable';
 type ParticipantRef = 'actor' | 'target' | 'relation.source' | 'relation.target';
+type IdentityRef = ParticipantRef | { readonly binding: string };
 interface DirectedRelation { definitionId: string; from: ParticipantRef; to: ParticipantRef }
 type Value = number | { source: 'attribute'; key: string } | { source: 'relation'; faction: 'faction' | 'opponent' } | { source: 'missionTargetHp' }
   | { source: 'relationIntensity' } | { source: 'distance'; from: ParticipantRef; to: ParticipantRef }
@@ -15,10 +18,11 @@ export interface ReactionDefinition { id: string; on: string; when: readonly Con
 export type Condition = BasicCondition
   | { type: 'compare'; left: Value; operator: 'gte' | 'lte'; right: Value; message?: string }
   | { type: 'missionStatus'; statuses: MissionStatus[]; message?: string }
-  | { type: 'sameInstance'; left: ParticipantRef; right: ParticipantRef; message?: string }
+  | { type: 'sameInstance'; left: IdentityRef; right: IdentityRef; negate?: boolean; message?: string }
   | { type: 'alive'; entity: ParticipantRef; message?: string }
   | { type: 'noActiveMission'; message?: string };
 export type Operation =
+  | InstantiateCompositionOperation
   | TransferOperation
   | { type: 'damage'; amount: Value }
   | { type: 'relation'; faction: 'faction' | 'opponent'; amount: number }
@@ -41,8 +45,11 @@ export interface EventDefinition {
   }[];
 }
 export type EventResult =
-  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable'; message?: string }
+  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate'; message?: string }
   | { executed: true; eventId: string; outcomeId: string; damage: number; targetHp: number; killed: boolean; feedback: Feedback; facts: readonly Fact[] };
+
+type Refusal = Extract<EventResult, { executed: false }>;
+export type EventSample = () => number | Refusal;
 
 export interface EventContext { world: GameState; contractorId: string; offer: MissionOffer; missionId?: string }
 type RuleContext = EventContext | { world: GameState; offer?: undefined; missionId?: undefined };
@@ -82,6 +89,16 @@ function character(ref: ParticipantRef, actor: EntityState, target: EntityState,
   const entity = participant(ref, actor, target, reaction);
   if (entity.kind !== 'character') throw new Error(`Invalid character reference: ${entity.id}`);
   return entity;
+}
+function comparisonId(ref: IdentityRef, actor: EntityState, target: EntityState, reaction?: ReactionContext): string {
+  if (typeof ref === 'string') return participant(ref, actor, target, reaction).id;
+  const ctx = requireReaction(reaction);
+  const { createdByCompositionId } = resolve(ctx.world, ctx.relationId, 'relation');
+  const owner = createdByCompositionId && resolve(ctx.world, createdByCompositionId, 'composition');
+  if (!owner || !Object.hasOwn(owner.bindings, ref.binding)) throw new Error(`Missing reaction binding: ${ref.binding}`);
+  const id = owner.bindings[ref.binding];
+  if (!Object.hasOwn(ctx.world.instances, id)) throw new Error(`Invalid bound instance: ${id}`);
+  return id;
 }
 function directed(selector: DirectedRelation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext) {
   const world = context?.world ?? reaction?.world;
@@ -137,10 +154,10 @@ export function evaluateCondition(condition: Condition, actor: EntityState, targ
     return condition.operator === 'gte' ? left >= right : left <= right;
   }
   if (condition.type === 'sameInstance') {
-    const left = participant(condition.left, actor, target, reaction).id;
-    const right = participant(condition.right, actor, target, reaction).id;
-    note(scope, { category: 'condition', status: 'evaluated', instanceIds: [left, right], data: { left, right } });
-    return left === right;
+    const left = comparisonId(condition.left, actor, target, reaction);
+    const right = comparisonId(condition.right, actor, target, reaction);
+    note(scope, { category: 'condition', status: 'evaluated', instanceIds: [left, right], data: { left, right, ...(condition.negate === undefined ? {} : { negate: condition.negate }) } });
+    return condition.negate ? left !== right : left === right;
   }
   if (condition.type === 'alive') {
     const entity = character(condition.entity, actor, target, reaction);
@@ -153,7 +170,11 @@ export function evaluateCondition(condition: Condition, actor: EntityState, targ
   if (condition.type === 'missionStatus') return condition.statuses.includes(mission?.status ?? 'available');
   return !pendingMission(ctx.world, actor.id, ctx.contractorId);
 }
-function apply(operation: Operation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope) {
+function apply(operation: Operation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope, sampleUnit?: EventSample) {
+  if (operation.type === 'instantiateComposition') {
+    if (!context || reaction || !sampleUnit) throw new Error('instantiateComposition requires a command with world context');
+    return instantiateForEvent(context.world, operation, actor, target, sampleUnit, scope);
+  }
   if (operation.type === 'transfer') {
     if (!transferResources(operation, actor, target, scope)) {
       return { executed: false, reason: 'transferUnavailable', message: operation.message } as const;
@@ -227,11 +248,11 @@ function apply(operation: Operation, actor: EntityState, target: EntityState, co
   }
 }
 
-export function applyOperations(operations: readonly Operation[], actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope) {
+export function applyOperations(operations: readonly Operation[], actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope, sampleUnit?: EventSample) {
   for (const operation of operations) {
     const refusal = audited(auditSource(context?.world ?? reaction?.world ?? {}, scope),
       { category: 'operation', instanceIds: [actor.id, target.id], data: { operation } },
-      current => apply(operation, actor, target, context, reaction, current ? { ...current, operation: operation.type } : undefined),
+      current => apply(operation, actor, target, context, reaction, current ? { ...current, operation: operation.type } : undefined, sampleUnit),
       result => result ? 'rejected' : 'completed');
     if (refusal) return refusal;
   }
@@ -251,27 +272,46 @@ export function executeEvent(event: EventDefinition, actor: EntityState, target:
       resolve(context.world, mission.opponentId, 'faction');
     }
   }
-  for (const condition of [...(event.when ?? []), ...event.conditions]) {
-    if (!matches(condition, actor, target, context, undefined, current)) {
-      note(current, { category: 'command', status: 'rejected', definitionIds: [event.id], instanceIds: [actor.id, target.id], data: { reason: typeof condition === 'string' ? condition : condition.type, message: typeof condition === 'string' ? undefined : condition.message } });
-      return typeof condition === 'string' ? { executed: false, reason: condition }
-        : { executed: false, reason: condition.type, message: condition.message };
-    }
-  }
+  const checks = [...(event.when ?? []), ...event.conditions];
+  const checkAdmission = (): Refusal | undefined => {
+    const failed = checks.find(condition => !matches(condition, actor, target, context, undefined, current));
+    if (failed === undefined) return undefined;
+    return typeof failed === 'string' ? { executed: false, reason: failed }
+      : { executed: false, reason: failed.type, message: failed.message };
+  };
+  const reject = (refusal: Refusal) => {
+    note(current, { category: 'command', status: 'rejected', instanceIds: [actor.id, target.id], definitionIds: [event.id], data: { reason: refusal.reason, message: refusal.message } });
+    return refusal;
+  };
+  const initialRefusal = checkAdmission();
+  if (initialRefusal) return reject(initialRefusal);
   const total = event.outcomes.reduce((sum, outcome) => sum + outcome.weight, 0);
   if (!event.outcomes.length || !Number.isFinite(total) || event.outcomes.some(outcome => !Number.isFinite(outcome.weight) || outcome.weight <= 0)) {
     throw new Error(`Invalid outcomes for event ${event.id}`);
   }
-  const sample = random();
+  const sampleUnit = () => {
+    const value = random();
+    if (!Number.isFinite(value) || value < 0 || value >= 1) throw new Error('Random sample must be in [0, 1)');
+    return value;
+  };
+  const sample = sampleUnit();
   let roll = sample * total;
   const outcome = event.outcomes.find(candidate => (roll -= candidate.weight) < 0) ?? event.outcomes[event.outcomes.length - 1];
   note(current, { category: 'outcome', status: 'selected', definitionIds: [event.id], data: { sample, total, weights: event.outcomes.map(item => ({ id: item.id, weight: item.weight })), outcomeId: outcome.id } });
-  const before = target.hp;
-  const refusal = applyOperations(outcome.operations, actor, target, context, undefined, current);
-  if (refusal) {
-    note(current, { category: 'command', status: 'rejected', instanceIds: [actor.id, target.id], definitionIds: [event.id], data: { reason: refusal.reason, message: refusal.message } });
-    return refusal;
+  // Both exclusive operations commit a promise or a material exchange. A
+  // caller-supplied draw may have changed eligibility or settled the claim.
+  const operation = outcome.operations[0];
+  if (operation?.type === 'transfer' || operation?.type === 'instantiateComposition') {
+    const refusal = checkAdmission();
+    if (refusal) return reject(refusal);
   }
+  const drawCandidate: EventSample = () => {
+    const value = sampleUnit();
+    return checkAdmission() ?? value;
+  };
+  const before = target.hp;
+  const refusal = applyOperations(outcome.operations, actor, target, context, undefined, current, drawCandidate);
+  if (refusal) return reject(refusal);
   const killed = before > 0 && target.hp === 0;
   const emitted = (event.emits ?? []).filter(emission => {
     switch (emission.on) {

@@ -133,7 +133,18 @@ export function createEntity(definition: ObjectDefinition, position: Position, s
 
 /** Shared pure validation, also used against a prospective composition lookup. */
 type RelationValidationWorld = Pick<GameState, 'relationDefinitions' | 'relationInstances' | 'reactionDefinitions'> & InstanceLookup;
-export function prepareRelation(world: RelationValidationWorld, definitionId: string, sourceId: string, targetId: string, intensity: number) {
+/** Check the lexical parameters before enrolling a relation in any fact dispatch. */
+export function validateReactionBindings(rule: ReactionDefinition, bindings?: Readonly<Record<string, unknown>>): void {
+  for (const condition of rule.when) {
+    if (typeof condition === 'string' || condition.type !== 'sameInstance') continue;
+    for (const ref of [condition.left, condition.right]) {
+      if (typeof ref === 'object' && (!bindings || !Object.hasOwn(bindings, ref.binding))) {
+        throw new Error(`Missing reaction binding: ${ref.binding} (rule ${rule.id})`);
+      }
+    }
+  }
+}
+export function prepareRelation(world: RelationValidationWorld, definitionId: string, sourceId: string, targetId: string, intensity: number, bindings?: CompositionState['bindings']) {
   const definition = validateRelationEndpoints(world, definitionId, sourceId, targetId);
   const value = normalizeIntensity(definition, intensity);
   if (definition.unique && world.relationInstances.some(r => r.definitionId === definitionId && r.sourceId === sourceId && r.targetId === targetId)) {
@@ -142,13 +153,15 @@ export function prepareRelation(world: RelationValidationWorld, definitionId: st
   const rules = [...new Set(definition.reactions)].map(ruleId => {
     const rule = world.reactionDefinitions[ruleId];
     if (!rule) throw new Error(`Unknown reaction rule: ${ruleId}`);
+    validateReactionBindings(rule, bindings);
     return { ruleId, on: rule.on };
   });
   return { definition, value, rules };
 }
 export function createRelation(world: GameState, definitionId: string, sourceId: string, targetId: string, intensity: number, scope?: AuditScope, createdByCompositionId?: string): RelationState {
   return audited(auditSource(world, scope), { category: 'operation', instanceIds: [sourceId, targetId], definitionIds: [definitionId], data: { type: 'createRelation', intensity } }, current => {
-  const { definition, value, rules } = prepareRelation(world, definitionId, sourceId, targetId, intensity);
+  const bindings = createdByCompositionId === undefined ? undefined : resolve(world, createdByCompositionId, 'composition').bindings;
+  const { definition, value, rules } = prepareRelation(world, definitionId, sourceId, targetId, intensity, bindings);
   const relation: RelationState = { ...identity(world, definition.id, current, createdByCompositionId), kind: 'relation', sourceId, targetId, intensity: value };
   registerInstance(world, relation, current);
   for (const rule of rules) (world.factSubscriptions[rule.on] ??= []).push({ relationId: relation.id, ruleId: rule.ruleId });

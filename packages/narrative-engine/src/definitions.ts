@@ -3,7 +3,7 @@ import type { InteractionBinding, MissionDefinition, ObjectDefinition, RelationD
 import { audited, note, type AuditLog, type AuditScope } from './audit.js';
 import type { CompositionDefinition } from './composition-types.js';
 import { parseReference, validateName, type ReferenceInput } from './references.js';
-import { instanceKinds, type WorldInstance } from './state.js';
+import { instanceKinds, validateReactionBindings, type WorldInstance } from './state.js';
 
 export interface FactionDefinition { readonly id: string; readonly name: string }
 export interface DefinitionBatch {
@@ -41,6 +41,36 @@ function resourceKey(value: unknown): asserts value is string {
 function quantity(value: unknown, minimum: number) {
   number(value);
   check(Number.isSafeInteger(value) && value >= minimum, `resource quantity must be a safe integer >= ${minimum}`);
+}
+export function validateCandidateFilter(raw: unknown, catalog: DefinitionCatalog): void {
+  const filter = object(raw);
+  check(Object.keys(filter).every(field => field === 'relation' || field === 'alive'), 'unknown candidate filter field');
+  ref(catalog.relations, filter.relation);
+  const relation = catalog.relations[filter.relation as string];
+  check(relation.sourceKinds.includes('character') && relation.targetKinds.includes('character'), 'candidate discovery requires character-compatible relation endpoints');
+  if (filter.alive !== undefined) boolean(filter.alive);
+}
+
+function instantiateRule(op: Data, catalog: DefinitionCatalog) {
+  ref(catalog.compositions, op.definitionId);
+  if (op.message !== undefined) text(op.message);
+  const parameters = catalog.compositions[op.definitionId as string].parameters ?? {};
+  const bindings = object(op.bindings);
+  let choices = 0;
+  for (const key of Object.keys(parameters)) check(Object.hasOwn(bindings, key), `missing event binding: ${key}`);
+  for (const [key, binding] of Object.entries(bindings)) {
+    check(Object.hasOwn(parameters, key), `unknown event binding: ${key}`);
+    check(parameters[key].kind === 'character', `event binding must accept a character: ${key}`);
+    if (typeof binding === 'string') member(binding, ['actor', 'target']);
+    else {
+      check(++choices <= 1, 'at most one candidate selection per instantiation');
+      const choice = object(binding);
+      check(Object.keys(choice).length === 1, 'invalid candidate binding');
+      const { from, ...filter } = object(choice.choose);
+      member(from, ['actor', 'target']);
+      validateCandidateFilter(filter, catalog);
+    }
+  }
 }
 export function validateResources(value: unknown) {
   for (const [key, amount] of Object.entries(object(value))) {
@@ -90,14 +120,24 @@ function valueRule(raw: unknown, catalog: DefinitionCatalog): void {
     default: throw new Error(`Invalid definitions: unknown value source ${String(v.source)}`);
   }
 }
-function conditionRule(raw: unknown, catalog: DefinitionCatalog): void {
+function conditionRule(raw: unknown, catalog: DefinitionCatalog, inReaction = false): void {
   if (typeof raw === 'string') { member(raw, ['actorAlive', 'targetAlive', 'adjacent', 'targetAttackable']); return; }
   const c = object(raw);
   if (c.message !== undefined) text(c.message);
   switch (c.type) {
     case 'compare': valueRule(c.left, catalog); member(c.operator, ['gte', 'lte']); valueRule(c.right, catalog); return;
     case 'missionStatus': for (const status of list(c.statuses)) member(status, statuses); return;
-    case 'sameInstance': member(c.left, participants); member(c.right, participants); return;
+    case 'sameInstance':
+      if (c.negate !== undefined) boolean(c.negate);
+      for (const endpoint of [c.left, c.right]) {
+        if (typeof endpoint === 'string') member(endpoint, participants);
+        else {
+          const ref = object(endpoint);
+          check(inReaction && Object.keys(ref).length === 1, 'binding comparison requires a reaction and a single binding key');
+          validateName(ref.binding);
+        }
+      }
+      return;
     case 'alive': member(c.entity, participants); return;
     case 'noActiveMission': return;
     default: throw new Error(`Invalid definitions: unknown condition ${String(c.type)}`);
@@ -106,6 +146,7 @@ function conditionRule(raw: unknown, catalog: DefinitionCatalog): void {
 function operationRule(raw: unknown, catalog: DefinitionCatalog): void {
   const op = object(raw);
   switch (op.type) {
+    case 'instantiateComposition': instantiateRule(op, catalog); return;
     case 'transfer': {
       if (op.message !== undefined) text(op.message);
       const legs = list(op.legs);
@@ -197,6 +238,7 @@ function validateComposition(definition: CompositionDefinition, catalog: Definit
     ref(catalog.relations, item.definitionId); number(item.intensity);
     const relation = catalog.relations[item.definitionId];
     compatible(item.source, relation.sourceKinds); compatible(item.target, relation.targetKinds);
+    for (const ruleId of relation.reactions) validateReactionBindings(catalog.reactions[ruleId], parameters);
   }
   for (const raw of Object.values(roles)) {
     const role = object(raw); if (role.initial !== undefined) compatible(role.initial, [role.kind as string]);
@@ -234,6 +276,7 @@ function validate(catalog: DefinitionCatalog) {
       const outcome = object(raw); text(outcome.id); number(outcome.weight); check(outcome.weight > 0, 'weight must be positive'); total += outcome.weight;
       const operations = list(outcome.operations);
       check(operations.length === 1 || !operations.some(op => object(op).type === 'transfer'), 'transfer must be the only outcome operation');
+      check(operations.length === 1 || !operations.some(op => object(op).type === 'instantiateComposition'), 'instantiateComposition must be the only outcome operation');
       for (const op of operations) operationRule(op, catalog);
       const feedback = object(outcome.feedback); text(feedback.color); text(feedback.message); number(feedback.durationMs); check(feedback.durationMs >= 0, 'negative feedback duration');
     }
@@ -241,9 +284,10 @@ function validate(catalog: DefinitionCatalog) {
   }
   for (const definition of Object.values(catalog.reactions)) {
     text(definition.on);
-    for (const c of list(definition.when)) conditionRule(c, catalog);
+    for (const c of list(definition.when)) conditionRule(c, catalog, true);
     for (const op of list(definition.operations)) {
       check(object(op).type !== 'transfer', 'transfer requires a command outcome');
+      check(object(op).type !== 'instantiateComposition', 'instantiateComposition requires a command outcome');
       operationRule(op, catalog);
     }
   }

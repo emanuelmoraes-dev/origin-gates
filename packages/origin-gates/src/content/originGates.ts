@@ -12,6 +12,7 @@ import compositions from '../data/compositions.json';
 import attack from '../data/events/attack.json';
 import socialEvents from '../data/events/social.json';
 import quay from '../data/quay.json';
+import salinas from '../data/salinas.json';
 import { worldMap } from './map';
 
 interface ScenarioDefinition {
@@ -20,10 +21,11 @@ interface ScenarioDefinition {
 }
 const engine = createEngine();
 engine.registerDefinitions({
-  characters: [player, enemy, ...Object.values(socialObjects), ...Object.values(reactivityObjects), ...quay.characters],
-  factions: [...factions, ...quay.factions], relations: [...Object.values(relations), ...quay.relations],
-  reactions: [...Object.values(reactions), ...quay.reactions], missions,
-  events: [attack, ...Object.values(socialEvents), ...quay.events], compositions,
+  characters: [player, enemy, ...Object.values(socialObjects), ...Object.values(reactivityObjects), ...quay.characters, ...salinas.characters],
+  factions: [...factions, ...quay.factions], relations: [...Object.values(relations), ...quay.relations, ...salinas.relations],
+  reactions: [...Object.values(reactions), ...quay.reactions, ...salinas.reactions], missions,
+  events: [attack, ...Object.values(socialEvents), ...quay.events, ...salinas.events],
+  compositions: [...compositions, ...salinas.compositions],
 } as DefinitionBatch);
 export const scenarios: readonly ScenarioDefinition[] = scenarioData;
 

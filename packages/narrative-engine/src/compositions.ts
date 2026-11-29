@@ -88,7 +88,7 @@ function prepareComposition(world: GameState, config: CompositionConfig, scope?:
   const relationPlans = relations.map(item => {
     const sourceId = lookup(item.source)!.id;
     const targetId = lookup(item.target)!.id;
-    const { value } = prepareRelation(prospective, item.definitionId, sourceId, targetId, item.intensity);
+    const { value } = prepareRelation(prospective, item.definitionId, sourceId, targetId, item.intensity, bindings);
     const plan: RelationState = { id: item.id, definitionId: item.definitionId, kind: 'relation', sourceId, targetId, intensity: value };
     plannedRelations.push(plan);
     return plan;
@@ -138,8 +138,8 @@ export function assignRole(world: GameState, request: RoleAssignment, scope?: Au
   });
 }
 
-export function instantiateComposition(world: GameState, request: CompositionConfig): CompositionState {
-  return world.definitions.executing(() => audited(world.audit, { category: 'composition', definitionIds: [request.definitionId], data: { action: 'instantiate', request, stage: 'preparation' } }, scope => {
+export function instantiateComposition(world: GameState, request: CompositionConfig, parent?: AuditScope): CompositionState {
+  return world.definitions.executing(() => audited(auditSource(world, parent), { category: 'composition', definitionIds: [request.definitionId], data: { action: 'instantiate', request, stage: 'preparation' } }, scope => {
     const plan = prepareComposition(world, request, scope);
     const assertId = (instance: WorldInstance, expected: string) => { if (instance.id !== expected) throw new Error('Composition identity plan changed during confirmation'); };
     const composition: CompositionState = { ...plan.composition, ...identity(world, plan.composition.definitionId, scope), origin: ownData(plan.composition.origin), symbols: ownData(plan.composition.symbols), bindings: ownData(plan.composition.bindings), roles: Object.fromEntries(Object.keys(plan.composition.roles).map(key => [key, null])) };

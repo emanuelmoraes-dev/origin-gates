@@ -77,5 +77,13 @@
     "player": { "definitionId": "player", "position": { "x": 3, "y": 5 }, "resources": { "token": 6, "rope": 1 } },
     "missions": [],
     "compositions": [{ "definitionId": "quaySettlement", "key": "quay", "origin": { "x": 0, "y": 0 } }]
+  },
+  {
+    "id": "salinas",
+    "name": "05 — Passagem das Salinas",
+    "description": "Duas feras cercam as trilhas do sal. Iara, guia da caravana, paga pelo caminho combinado com ela. Você também pode abrir caminho por conta própria.",
+    "player": { "definitionId": "player", "position": { "x": 4, "y": 5 } },
+    "missions": [],
+    "compositions": [{ "definitionId": "saltPass", "key": "pass", "origin": { "x": 0, "y": 0 } }]
   }
 ]

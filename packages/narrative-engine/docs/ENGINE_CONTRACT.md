@@ -733,3 +733,48 @@ Ambas as formas direcionadas exigem uma definição `unique: true` e validam as 
 `world.query.interaction(actorId, targetId)` usa o mesmo seletor e a mesma ordem de associações de `interact`. Retorna `{ eventId }` congelado, ou `undefined` quando nenhum `when` se aplica. IDs inválidos ou de categoria incompatível geram erro. A consulta não valida `conditions`, não reserva estoque, não usa RNG e não registra auditoria. Isso permite apresentar o preço selecionado antes da confirmação. A execução volta a avaliar o estado e as condições.
 
 Os três cenários anteriores conservam seus eventos e controle de missões. Nomes, preços, gratidão, mandato da balsa e a decisão de conceder reputação são conteúdo do jogo. Os recursos são fungíveis e ficam com personagens. Conhecimento usa distância no momento do fato e os vínculos só duram a partida. Permanecem o polling legado, a ordem de aplicação entre regras que disputam estado e a ausência de transação global. O protótipo apresenta ofertas de preço determinístico, com um único resultado por oferta de venda.
+
+## Compromissos sobre instâncias existentes — 0.6.0
+
+Uma interação pode criar uma composição que capture instâncias já existentes. Isso permite montar um compromisso com identidade própria e inscrever suas relações somente a partir da aceitação. A definição usada em jogo tem três parâmetros e cria uma relação entre emitente e executor. O alvo já está no mapa antes da montagem.
+
+```json
+{
+  "type": "instantiateComposition",
+  "definitionId": "patrolAgreement",
+  "bindings": {
+    "issuer": "target",
+    "executor": "actor",
+    "subject": { "choose": { "from": "target", "relation": "routeRisk", "alive": true } }
+  },
+  "message": "As trilhas já estão livres. Iara dispensa a escolta."
+}
+```
+
+### Descoberta, seleção e identidade
+
+1. `world.query.candidates(sourceId, { relation, alive? })` encontra os personagens nas pontas de destino das relações especificadas que saem da origem. Cada ID aparece uma vez, na ordem do primeiro vínculo. `alive: true` seleciona vivos e `false` seleciona mortos. Omitir o campo inclui ambos. A origem deve ser um personagem registrado e o tipo de relação deve admitir personagens em ambas as pontas. A consulta devolve `CharacterView[]` destacado e congelado.
+2. `world.query.interaction` continua avaliando apenas a seleção por `when`. A UI pode mostrar a oferta e suas candidatas consultando o mundo, inclusive quando não resta nenhuma. As consultas e a inspeção não escolhem um ID, não consomem RNG e não criam uma reserva.
+3. O comando valida a admissão e sorteia o resultado do evento como antes. Quando esse resultado contém `instantiateComposition`, a operação descobre os destinos com o mesmo filtro da consulta. Zero candidatos produz recusa `noEligibleCandidate` com a mensagem declarada. Um único candidato é vinculado diretamente. Com dois ou mais, uma segunda amostra em `[0, 1)` seleciona uniformemente o índice `floor(amostra × quantidade)`. Ocorrências `selection/discovered` e `selection/selected` identificam candidatos e escolha no trace do comando.
+4. Os bindings `actor` e `target` copiam IDs dos participantes. `choose` captura o ID selecionado. A operação chama a fábrica canônica na posição do alvo da interação e sem alias. A preparação valida referências, categorias, relações e posições antes de consumir IDs ou inscrever regras. O escopo de auditoria da fábrica é filho da operação.
+
+A operação é exclusiva do resultado que a contém. O registro aceita zero ou uma escolha por operação e exige exatamente os parâmetros da composição. Nesta forma de montagem por evento, todos eles são da categoria personagem. A API de montagem direta continua aceitando parâmetros das demais categorias. O filtro usa existência e direção do vínculo e o estado de vida solicitado. A intensidade não participa da seleção.
+
+O RNG injetado deve retornar número finito em `[0, 1)`. Antes de confirmar uma montagem ou transferência, o interpretador revalida `when` e `conditions` após a amostra do resultado. Se a escolha de candidato exigir outra amostra, revalida a admissão e atualiza a lista de elegíveis depois do callback. As verificações de comando também aparecem no trace. Assim, se um callback executar outro comando que já pague um crédito ou elimine uma ameaça, o pedido externo não duplica o pagamento nem vincula o alvo morto. Os comandos executados dentro do callback conservam seus próprios efeitos. As demais operações preservam sua ordem de avaliação anterior.
+
+`world.query.compositions({ definitionId?, bindings? }?)` retorna cópias congeladas em ordem de criação. Todos os filtros devem coincidir, e cada par em `bindings` exige igualdade com o ID concreto capturado. Uma composição mantém origem, símbolos locais, bindings e papéis separados. Um alias localiza uma composição nomeada. Um símbolo identifica um membro daquela montagem. Um papel pode mudar de ocupante. A morte do personagem ou uma mudança posterior no conjunto de candidatos não altera o binding.
+
+### Atribuição por fato
+
+```json
+[
+  { "type": "sameInstance", "left": "target", "right": { "binding": "subject" } },
+  { "type": "sameInstance", "left": "actor", "right": "relation.target" }
+]
+```
+
+Dentro de `reaction.when`, os lados de `sameInstance` aceitam `{ "binding": "nome" }`. A engine resolve a **composição que criou a relação inscrita** por `createdByCompositionId` e lê seu parâmetro imutável. As comparações auditam os dois IDs concretos. `negate: true` exige desigualdade e também está disponível entre os participantes comuns. Os demais predicados e operações conservam as referências da versão anterior.
+
+Uma composição que cria uma relação desse tipo deve declarar o parâmetro usado pela regra. A preparação e a fábrica de relações também verificam o contexto antes da alocação ou inscrição. Criar a relação individualmente sem o contexto exigido é erro. O despacho continua síncrono, por tipo de fato e por relação inscrita. As guardas de emissão e a ausência de cascata permanecem iguais à 0.5.0.
+
+A distinção entre situação resolvida, autoria aceita, crédito e recebimento pertence aos dados. O experimento usa a intensidade 1/0 de uma relação para indicar vigência e outro vínculo para a quantidade de fichas devida. A transferência bem-sucedida emite o recibo que permite baixar o crédito. Missões legadas continuam usando seus próprios eventos e consultas. No jogo, somente cenários com missões habilitadas solicitam seu polling.

@@ -1,13 +1,28 @@
 import Phaser from 'phaser';
-import { createWorld } from '../content/originGates';
+import { createWorld, scenarios } from '../content/originGates';
 import type { CharacterView, NarrativeWorld, WorldMap } from '@origin-gates/narrative-engine';
 import { quayPanel } from './quay';
+import { saltPassPanel } from './saltPass';
 
 const TILE = 48;
 const MAP_X = 24;
 const MAP_Y = 128;
 const color = (value: string) => Phaser.Display.Color.HexStringToColor(value).color;
 const entityColor = (entity: CharacterView) => entity.references.hostileTo ? 0xef5350 : color(entity.color);
+const scenarioPanels: Partial<Record<string, {
+  render: typeof quayPanel; introduction: string; defeated: (target: CharacterView) => string;
+}>> = {
+  estiva: {
+    render: quayPanel,
+    introduction: 'Você trouxe uma corda na viagem. Pode guardá-la, negociar ou doá-la.',
+    defeated: () => 'Tranca foi derrotado. O caminho do cais está livre.',
+  },
+  salinas: {
+    render: saltPassPanel,
+    introduction: 'Aponte para Iara ou para uma das feras. Espaço confirma sua escolha.',
+    defeated: target => `A trilha de ${target.label ?? target.name} está livre.`,
+  },
+};
 
 // Rendering consumes a map; it does not know how the map was produced.
 function drawMap(graphics: Phaser.GameObjects.Graphics, map: WorldMap) {
@@ -33,7 +48,7 @@ export class OriginScene extends Phaser.Scene {
   private enemyLabel!: Phaser.GameObjects.Text;
   private message!: Phaser.GameObjects.Text;
   private socialLabel!: Phaser.GameObjects.Text;
-  private quayAction?: Phaser.GameObjects.Text;
+  private actionLabel?: Phaser.GameObjects.Text;
 
   constructor() { super('origin'); }
 
@@ -61,11 +76,12 @@ export class OriginScene extends Phaser.Scene {
     if (this.scenarioId === 'social') this.message.setText('Espaço: atacar a vítima. Observe A–E. R reinicia.');
     this.socialLabel = this.add.text(24, 685, '', { ...style, fontSize: '13px', lineSpacing: 7, wordWrap: { width: 480 } });
     if (this.scenarioId === 'social') this.socialLabel.setStyle({ fontSize: '11px', lineSpacing: 2 });
-    this.quayAction = undefined;
-    if (this.scenarioId === 'estiva') {
-      this.quayAction = this.add.text(24, 620, '', { ...style, color: '#f3d985', fontStyle: 'bold' });
+    this.actionLabel = undefined;
+    const panel = scenarioPanels[this.scenarioId];
+    if (panel) {
+      this.actionLabel = this.add.text(24, 620, '', { ...style, color: '#f3d985', fontStyle: 'bold' });
       this.message.setY(649).setStyle({ lineSpacing: 2 });
-      this.message.setText('Você trouxe uma corda na viagem. Pode guardá-la, negociar ou doá-la.');
+      this.message.setText(panel.introduction);
       this.socialLabel.setY(692).setStyle({ lineSpacing: 3 });
     }
     this.refresh();
@@ -126,8 +142,11 @@ export class OriginScene extends Phaser.Scene {
     }
     this.message.setText(result.killed ? 'Guardião derrotado! R para uma nova partida.' : result.feedback.message + (result.damage ? ` −${result.damage} HP` : ''));
     if (result.killed && this.scenarioId === 'social') this.message.setText('Vítima derrotada. As hostilidades permanecem. R reinicia.');
-    if (result.killed && this.scenarioId === 'estiva') this.message.setText('Tranca foi derrotado. O caminho do cais está livre.');
-    for (const reaction of this.world.react({ cause: result })) if (reaction.executed) this.message.setText(reaction.feedback.message);
+    const panel = scenarioPanels[this.scenarioId];
+    if (result.killed && panel) this.message.setText(panel.defeated(target));
+    if (scenarios.find(s => s.id === this.scenarioId)?.missions.length) {
+      for (const reaction of this.world.react({ cause: result })) if (reaction.executed) this.message.setText(reaction.feedback.message);
+    }
     this.refresh();
   }
 
@@ -135,7 +154,7 @@ export class OriginScene extends Phaser.Scene {
 
   private selectedTarget(nearby: readonly CharacterView[]) {
     const focused = nearby.find(entity => entity.id === this.focused);
-    if (this.scenarioId === 'estiva' && nearby.length > 1) return focused;
+    if (this.actionLabel && nearby.length > 1) return focused;
     return focused ?? nearby[0];
   }
 
@@ -156,7 +175,7 @@ export class OriginScene extends Phaser.Scene {
       circle.setPosition(MAP_X + entity.position.x * TILE + TILE / 2, MAP_Y + entity.position.y * TILE + TILE / 2);
       circle.setVisible(entity.hp > 0);
       if (!this.flashes.has(entity.id)) circle.setFillStyle(entityColor(entity));
-      if (this.scenarioId === 'social' || this.scenarioId === 'estiva') {
+      if (this.scenarioId === 'social' || this.actionLabel) {
         let label = this.labels.get(entity.id);
         if (!label) {
           label = this.add.text(0, 0, entity.label ?? entity.name, { fontFamily: 'system-ui, sans-serif', fontSize: '11px', color: '#ffffff', backgroundColor: '#182329' }).setOrigin(0.5, 1);
@@ -182,9 +201,10 @@ export class OriginScene extends Phaser.Scene {
     this.enemyLabel.setVisible(false);
     if (target) panel(target, 286, this.enemyLabel, true);
     this.socialLabel.setVisible(this.scenarioId !== 'training');
-    if (this.quayAction) {
-      const { action, status } = quayPanel(this.world, player, nearby, target);
-      this.quayAction.setText(action);
+    const scenarioPanel = scenarioPanels[this.scenarioId];
+    if (this.actionLabel && scenarioPanel) {
+      const { action, status } = scenarioPanel.render(this.world, player, nearby, target);
+      this.actionLabel.setText(action);
       this.socialLabel.setText(status);
       if (target) {
         const circle = this.circles.get(target.id)!;

@@ -187,5 +187,17 @@
       { "definitionId": "friendship", "source": "companion", "target": "collector", "intensity": 90 },
       { "definitionId": "collectionMandate", "source": "ferry", "target": "receiver", "intensity": 1 }
     ]
+  },
+  {
+    "id": "saltPass",
+    "characters": [
+      { "key": "guide", "definitionId": "saltGuide", "position": { "x": 4, "y": 6 }, "resources": { "token": 6 } },
+      { "key": "west", "definitionId": "saltProwler", "label": "Poente", "position": { "x": 3, "y": 5 } },
+      { "key": "east", "definitionId": "saltProwler", "label": "Nascente", "position": { "x": 5, "y": 5 } }
+    ],
+    "relations": [
+      { "definitionId": "routeRisk", "source": "guide", "target": "west", "intensity": 1 },
+      { "definitionId": "routeRisk", "source": "guide", "target": "east", "intensity": 1 }
+    ]
   }
 ]
