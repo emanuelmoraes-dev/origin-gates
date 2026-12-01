@@ -1,4 +1,4 @@
-import { parameter, type AuthoredDefinition, type CompositionAuthor } from '@origin-gates/narrative-engine';
+import { parameter, type AuthoredDefinition, type CompositionAuthor } from '@echoweave/engine';
 import { agreementDesk, delegatedBy, deskReserve } from './agreements';
 import { obstruction } from './passage';
 

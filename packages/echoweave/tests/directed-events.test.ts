@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createEngine, type DefinitionBatch, type EventDefinition, type Operation, type ReactionDefinition, type RelationDefinition } from '@origin-gates/narrative-engine';
+import { createEngine, type DefinitionBatch, type EventDefinition, type Operation, type ReactionDefinition, type RelationDefinition } from '@echoweave/engine';
 
 const feedback = { color: '#ffffff', durationMs: 0, message: 'OK' };
 function event(id: string, operations: Operation[] = []): EventDefinition {

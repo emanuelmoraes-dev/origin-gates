@@ -1,4 +1,4 @@
-import type { AuditCategory, AuditRecord, AuditValue, InstanceSnapshot, NarrativeWorld, InstanceHandle } from '@origin-gates/narrative-engine';
+import type { AuditCategory, AuditRecord, AuditValue, InstanceSnapshot, NarrativeWorld, InstanceHandle } from '@echoweave/engine';
 import { buildCausalTree, filterAuditRecords, type AuditFilter, type CausalIssue, type CausalNode, type CausalTree } from './audit-view';
 import { diagnosticFilename } from './diagnostics';
 import './audit-panel.css';

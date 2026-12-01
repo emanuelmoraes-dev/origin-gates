@@ -1,4 +1,4 @@
-import { createEngine, type CompositionDefinition, type DefinitionBatch, type WorldMap } from '@origin-gates/narrative-engine';
+import { createEngine, type CompositionDefinition, type DefinitionBatch, type WorldMap } from '@echoweave/engine';
 import { literalDefinitions } from './programmatic.js';
 
 export const trainingCamp: CompositionDefinition = {

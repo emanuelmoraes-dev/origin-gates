@@ -1,4 +1,4 @@
-import { createAuthoringModule, relationTotal, target } from '@origin-gates/narrative-engine';
+import { createAuthoringModule, relationTotal, target } from '@echoweave/engine';
 import { bankParameters, layOutBank } from './bank';
 import { adjacentLiving, obstructionOfTargetBank, problemResolved } from './passage';
 

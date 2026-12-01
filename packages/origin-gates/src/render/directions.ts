@@ -1,4 +1,4 @@
-import type { CharacterView } from '@origin-gates/narrative-engine';
+import type { CharacterView } from '@echoweave/engine';
 
 /** Name the neighbors the player can point at from this tile. */
 export function pointPrompt(player: CharacterView, nearby: readonly CharacterView[]) {

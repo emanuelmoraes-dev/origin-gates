@@ -1,4 +1,4 @@
-import type { WorldMap } from '@origin-gates/narrative-engine';
+import type { WorldMap } from '@echoweave/engine';
 
 // Source of the map can change without changing movement or rendering.
 export const worldMap: WorldMap = [

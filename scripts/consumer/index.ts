@@ -1,7 +1,7 @@
 import {
   actor, compileDefinitions, compositionConfig, createAuthoringModule, createEngine, defineState, enumeration,
   matchingComposition, parameter, stateAt, type CharacterView,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 
 function assert(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
 const engine = createEngine();
@@ -98,6 +98,6 @@ void readonlyContract;
 let blocked = false;
 try {
   // @ts-expect-error Package exports intentionally forbid deep imports.
-  await import('@origin-gates/narrative-engine/dist/state.js');
+  await import('@echoweave/engine/dist/state.js');
 } catch (error) { blocked = (error as { code?: string }).code === 'ERR_PACKAGE_PATH_NOT_EXPORTED'; }
 assert(blocked, 'Deep imports must be blocked by the installed package');

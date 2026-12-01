@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEngine, type DefinitionBatch, type EventDefinition, type RelationDefinition } from '@origin-gates/narrative-engine';
+import { createEngine, type DefinitionBatch, type EventDefinition, type RelationDefinition } from '@echoweave/engine';
 import { character } from './fixtures/actions.js';
 
 const citizen = { id: 'citizen', name: 'Cidadão', maxHp: 100, color: '#ffffff' };

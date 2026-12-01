@@ -1,0 +1,19 @@
+{
+  "id": "portal",
+  "name": "06 — Portal das Duas Margens",
+  "description": "Dois problemas bloqueiam a passagem. Nara oferece acordos separados nos postos Oeste e Leste.",
+  "player": { "definitionId": "player", "position": { "x": 4, "y": 5 } },
+  "missions": [],
+  "compositions": [
+    { "definitionId": "portalSite", "key": "portal", "origin": { "x": 0, "y": 0 } },
+    { "definitionId": "portalInterdiction", "key": "west", "origin": { "x": 3, "y": 5 }, "bindings": { "issuer": "portal#keeper", "gate": "portal#gate" } },
+    { "definitionId": "portalInterdiction", "key": "east", "origin": { "x": 5, "y": 5 }, "bindings": { "issuer": "portal#keeper", "gate": "portal#gate" } }
+  ],
+  "variation": {
+    "replace": "portalInterdiction",
+    "options": [
+      { "definitionId": "portalInterdiction" },
+      { "definitionId": "portalBreakdown", "resources": { "alloy": 2 } }
+    ]
+  }
+}

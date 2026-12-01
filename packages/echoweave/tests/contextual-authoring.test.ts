@@ -3,7 +3,7 @@ import {
   actor, compileDefinitions, compositionConfig, compositionOf, createAuthoringModule, createEngine, currentRelation,
   defineState, instantiate, matchingComposition, parameter, relationIntensity, stateAt, target,
   type AuthoredDefinition, type CompositionAuthor, type DefinitionBatch,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 
 const person = { id: 'person', name: 'Person', color: '#ffffff', maxHp: 10 };
 const feedback = { color: '#ffffff', durationMs: 0, message: 'OK' };

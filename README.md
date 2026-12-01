@@ -1,8 +1,8 @@
-# Origin Gates — Narrative Engine 0.9.0 candidata
+# Origin Gates e EchoWeave
 
-**EXP-A02 · Autoria semântica e estado narrativo.** A composição experimental do acordo guarda seu ciclo de vida. O TypeScript liga condições e operações a parâmetros e contextos explícitos. [Relatório e roteiro de leitura](docs/EXP-A02.md).
+**EchoWeave 0.9.1** é a engine narrativa declarativa deste repositório. **Origin Gates** é o jogo que a usa. O cenário Portal das Duas Margens carrega a autoria TypeScript aprovada no EXP-A02 e apresenta o estado de cada acordo. [README da EchoWeave](packages/echoweave/README.md) · [Quick Start](packages/echoweave/docs/QUICK_START.md) · [Manual](packages/echoweave/docs/ENGINE_GUIDE.md) · [Entrega 0.9.1](docs/ECHOWEAVE-0.9.1.md).
 
-**EXP-A01 · Autoria narrativa em TypeScript.** A engine oferece autoria opcional com referências diretas, definições inline e símbolos locais. A prova reorganiza o Portal das Duas Margens por responsabilidade e mantém o JSON como fonte do jogo. [Relatório e roteiro de leitura](docs/EXP-A01.md).
+Os experimentos [EXP-A01](docs/EXP-A01.md) e [EXP-A02](docs/EXP-A02.md) registram a evolução da autoria, dos parâmetros e dos estados do Portal.
 
 **EXP-003 · O Portal das Duas Margens.** Em **06 — Portal das Duas Margens**, resolver as duas situações abre a passagem. Nara oferece um acordo por margem, com autoria e pagamento independentes. [Relatório e percursos de jogo](docs/EXP-003.md).
 
@@ -14,7 +14,7 @@ Monorepositório npm com dois workspaces. Requer Node.js 22.12+ e npm compatíve
 
 ```text
 packages/
-  narrative-engine/    @origin-gates/narrative-engine
+  echoweave/           @echoweave/engine
     src/               engine, espaço 2D, composições e consultas
     tests/             unidades internas e provas da API pública
     examples/          consumidores do pacote
@@ -29,7 +29,7 @@ tests/                 proteção da fronteira entre pacotes
 scripts/               desenvolvimento e prova de consumo do tarball
 ```
 
-A dependência é `Origin Gates → @origin-gates/narrative-engine`. O pacote de engine exporta somente `.`, com JavaScript ESM e declarações TypeScript de `dist`. O jogo não importa seus internos, nem por tipos ou aliases. A engine não depende de Phaser, DOM ou conteúdo do jogo.
+Origin Gates depende do ponto de entrada público `@echoweave/engine`, que fornece JavaScript ESM e declarações TypeScript. A EchoWeave pode ser usada em um projeto TypeScript independente. [Consumo com tarball local](packages/echoweave/README.md#consumir-em-outro-projeto).
 
 ## Executar na raiz
 
@@ -56,8 +56,8 @@ O build respeita a ordem engine → jogo. `test:consumer` cria um tarball local 
 Comandos independentes por workspace:
 
 ```sh
-npm run build --workspace=@origin-gates/narrative-engine
-npm test --workspace=@origin-gates/narrative-engine
+npm run build --workspace=@echoweave/engine
+npm test --workspace=@echoweave/engine
 npm run build --workspace=@origin-gates/game
 npm test --workspace=@origin-gates/game
 ```
@@ -66,16 +66,15 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 
 ## Conteúdo, API e diagnósticos
 
-- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#estado-narrativo-e-referências-autorais--090).
+- [Contrato técnico da EchoWeave](packages/echoweave/docs/ENGINE_CONTRACT.md#echoweave-e-consolidação-do-portal--091).
 - [Exemplo completo de consumidor](scripts/consumer/index.ts), compilado e executado pela prova do tarball.
-- [Exemplo de composições](packages/narrative-engine/examples/compositions.ts).
-- [Cenários](packages/origin-gates/src/data/scenarios.json): jogador, missões habilitadas e instanciações das composições.
+- [Exemplo de composições](packages/echoweave/examples/compositions.ts).
+- [Configurações dos cenários 01 a 05](packages/origin-gates/src/data/scenarios.json).
 - [Composições de produção](packages/origin-gates/src/data/compositions.json): personagens, facções, relações e ofertas locais.
 - [Regras do Cais da Estiva](packages/origin-gates/src/data/quay.json).
 - [Ofertas, acordo, reconhecimento e pagamento nas Salinas](packages/origin-gates/src/data/salinas.json).
-- [Bloqueios, acordos e travessia no Portal das Duas Margens](packages/origin-gates/src/data/portal.json).
-- [Prova de autoria TypeScript do Portal](packages/origin-gates/src/content/portal/index.ts), carregada pelos testes de equivalência.
-- [Adaptador](packages/origin-gates/src/content/originGates.ts): organiza os JSONs, registra definições, cria o mundo e chama `instantiateComposition`.
+- [Autoria e montagem de produção do Portal](packages/origin-gates/src/content/portal/index.ts).
+- [Adaptador](packages/origin-gates/src/content/originGates.ts) registra o catálogo e monta o cenário selecionado.
 - [Renderer](packages/origin-gates/src/render/OriginScene.ts): usa consultas narrativas destacadas e IDs para os elementos visuais.
 - [Painel](packages/origin-gates/src/dev/AuditPanel.ts): usa somente auditoria, inspeção e exportação públicas. Continua exclusivo de desenvolvimento; a coleta permanece desligada em produção.
 

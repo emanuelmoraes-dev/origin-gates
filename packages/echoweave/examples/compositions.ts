@@ -1,4 +1,4 @@
-import { createEngine } from '@origin-gates/narrative-engine';
+import { createEngine } from '@echoweave/engine';
 
 /** Complete public example, run by tests/composition-integrity.test.ts. */
 export function createCompositionExample() {

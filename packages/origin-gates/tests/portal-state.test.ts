@@ -1,11 +1,10 @@
 import { expect, it } from 'vitest';
-import type { AuditOptions, NarrativeWorld, StateValue } from '@origin-gates/narrative-engine';
+import type { AuditOptions, NarrativeWorld, StateValue } from '@echoweave/engine';
 import { createWorld } from '../src/content/originGates';
-import { createAuthoredPortal, portalDefinitions } from '../src/content/portal';
 import { interactWith } from './fixtures/actions';
-import { createPortalV08 } from './fixtures/portal-v08';
+import { createPortalJson, createPortalV08 } from './fixtures/portal-v08';
 
-const jsonPortal = (audit: AuditOptions, random: () => number) => createWorld('portal', audit, random);
+const productionPortal = (audit: AuditOptions, random: () => number) => createWorld('portal', audit, random);
 const variants = [
   { name: 'Interdição', sample: 0, repetitions: 2 },
   { name: 'Avaria', sample: 0.99, repetitions: 1 },
@@ -92,22 +91,23 @@ function play(world: NarrativeWorld, repetitions: number, journey: 'agreements' 
 }
 
 it('declares a four-value state on the agreement and uses the relationship for membership only', () => {
-  const agreement = portalDefinitions.compositions!.find(comp => comp.id === agreements.definitionId);
+  const definitions = productionPortal({ enabled: false }, () => 0).definitions;
+  const agreement = definitions.compositions[agreements.definitionId];
   expect(agreement?.state).toEqual({ status: { type: 'enum', values: ['active', 'fulfilled', 'cancelled', 'paid'], initial: 'active' } });
-  const link = portalDefinitions.relations!.find(item => item.id === 'portalAgreementLink');
+  const link = definitions.relations.portalAgreementLink;
   expect(link?.reactions).toEqual(['portalCredit', 'portalClose', 'portalSettle']);
   expect(link?.state).toBeUndefined();
-  expect(portalDefinitions.relations!.some(item => item.id === 'portalAgreementState')).toBe(false);
+  expect(definitions.relations.portalAgreementState).toBeUndefined();
 });
 
 const journeys = ['agreements', 'thirdParty', 'independent'] as const;
 it.each(variants.flatMap(variant => journeys.map(journey => ({ variant, name: variant.name, journey }))))(
   '$name / $journey agrees with the JSON and 0.8 authoring reference', ({ variant, journey }) => {
     const random = () => variant.sample;
-    const json = play(jsonPortal({ enabled: false }, random), variant.repetitions, journey);
+    const json = play(createPortalJson({ enabled: false }, random), variant.repetitions, journey);
     expect(play(createPortalV08({ enabled: false }, random), variant.repetitions, journey)).toEqual(json);
     for (const enabled of [true, false]) {
-      const world = createAuthoredPortal({ enabled, capacity: 5000 }, random);
+      const world = productionPortal({ enabled, capacity: 5000 }, random);
       expect(play(world, variant.repetitions, journey)).toEqual(json);
       const transitions = world.audit.records().filter(record => record.category === 'mutation' && record.status === 'applied'
         && (record.data as { property?: string }).property === 'state.status');
@@ -128,7 +128,7 @@ it.each(variants.flatMap(variant => journeys.map(journey => ({ variant, name: va
 );
 
 it.each(variants)('$name preserves an unpaid credit when its transfer fails and rechecks it after a nested claim', variant => {
-  const world = createAuthoredPortal({ enabled: true, capacity: 5000 }, () => variant.sample);
+  const world = productionPortal({ enabled: true, capacity: 5000 }, () => variant.sample);
   const desk = world.resolveReference('east#desk').id;
   const keeper = world.resolveReference('portal#keeper').id;
   const obstacle = world.resolveReference('east#obstacle').id;

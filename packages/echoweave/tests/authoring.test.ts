@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {
   compileDefinitions, createAuthoringModule, createEngine,
   type AuthoredCondition, type AuthoredDefinition, type AuthoredSymbol,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 
 const feedback = { color: '#ffffff', durationMs: 0, message: 'Olá' };
 const hello = { conditions: ['adjacent'], outcomes: [{ id: 'ok', weight: 1, operations: [], feedback }] } as const;

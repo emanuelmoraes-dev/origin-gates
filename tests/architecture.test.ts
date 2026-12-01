@@ -5,9 +5,9 @@ import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const engine = resolve(root, 'packages/narrative-engine');
+const engine = resolve(root, 'packages/echoweave');
 const game = resolve(root, 'packages/origin-gates');
-const publicName = '@origin-gates/narrative-engine';
+const publicName = '@echoweave/engine';
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 const config = ts.readConfigFile(resolve(game, 'tsconfig.json'), ts.sys.readFile);
 const options = ts.parseJsonConfigFileContent(config.config, ts.sys, game).options;
@@ -39,8 +39,9 @@ function violations(file: string, source: string, compilerOptions = options): st
 }
 
 it('declares exactly two workspaces and a real, explicit public package export', () => {
-  expect(json(resolve(root, 'package.json')).workspaces).toEqual(['packages/narrative-engine', 'packages/origin-gates']);
+  expect(json(resolve(root, 'package.json')).workspaces).toEqual(['packages/echoweave', 'packages/origin-gates']);
   const manifest = json(resolve(engine, 'package.json'));
+  expect(manifest.name).toBe(publicName);
   expect(Object.keys(manifest.exports)).toEqual(['.']);
   expect(manifest.exports['.']).toEqual({ types: './dist/index.d.ts', import: './dist/index.js' });
   expect(manifest.dependencies ?? {}).toEqual({});
@@ -58,20 +59,20 @@ it('the entire game, including tests, configs and type-only imports, uses only t
   check(vite);
 });
 it.each([
-  "import type { GameState } from '../../narrative-engine/src/state.js';",
-  "export { resolve } from '../../narrative-engine/dist/state.js';",
-  "const x = import('@origin-gates/narrative-engine/dist/state.js');",
-  "const x = require('@origin-gates/narrative-engine/src/state');",
-  "type State = import('../../narrative-engine/src/state.js').GameState;",
-  "import state = require('../../narrative-engine/dist/state.js');",
+  "import type { GameState } from '../../echoweave/src/state.js';",
+  "export { resolve } from '../../echoweave/dist/state.js';",
+  "const x = import('@echoweave/engine/dist/state.js');",
+  "const x = require('@echoweave/engine/src/state');",
+  "type State = import('../../echoweave/src/state.js').GameState;",
+  "import state = require('../../echoweave/dist/state.js');",
 ])('detects equivalent attempts to access internals: %s', source => {
   expect(violations(resolve(game, 'tests/virtual.ts'), source)).toHaveLength(1);
 });
 it('detects a TypeScript alias disguising a relative access to engine internals', () => {
   expect(violations(resolve(game, 'tests/virtual.ts'), "import type { GameState } from 'hidden/state';", {
-    ...options, baseUrl: root, paths: { 'hidden/*': ['packages/narrative-engine/src/*'] },
+    ...options, baseUrl: root, paths: { 'hidden/*': ['packages/echoweave/src/*'] },
   })).toHaveLength(1);
 });
 it('does not forbid normal public imports or game-owned data', () => {
-  expect(violations(resolve(game, 'src/virtual.ts'), "import { createEngine } from '@origin-gates/narrative-engine'; import data from './data/scenarios.json';")).toEqual([]);
+  expect(violations(resolve(game, 'src/virtual.ts'), "import { createEngine } from '@echoweave/engine'; import data from './data/scenarios.json';")).toEqual([]);
 });

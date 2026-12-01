@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {
   createEngine, type CompositionDefinition, type Condition, type DefinitionBatch,
   type EventDefinition, type Operation, type ReactionDefinition, type RelationDefinition,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 
 const feedback = { color: '#ffffff', durationMs: 0, message: 'OK' };
 const person = { id: 'worker', name: 'Worker', maxHp: 10, color: '#aaaaaa' };

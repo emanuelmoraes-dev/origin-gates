@@ -1,6 +1,6 @@
 # Origin Gates — consumidor da engine
 
-Este workspace contém conteúdo, adaptação e apresentação do jogo. Sua dependência `@origin-gates/narrative-engine: 0.9.0` é resolvida pelo npm workspace e consumida pelo export público compilado.
+Este workspace contém conteúdo, adaptação e apresentação do jogo. Consome a EchoWeave pelo pacote público `@echoweave/engine` 0.9.1, resolvido pelo npm workspace. [Documentação da EchoWeave](../echoweave/README.md).
 
 Na raiz, `npm run dev` mantém a compilação da engine e o Vite ativos. `npm run build --workspace=@origin-gates/game` e `npm test --workspace=@origin-gates/game` também constroem a dependência primeiro.
 
@@ -17,7 +17,7 @@ WASD ou setas movem um tile por pressionamento. A direção aponta para um alvo 
 
 ## Editar o conteúdo
 
-`src/data/scenarios.json` configura o jogador e as composições instanciadas. `src/data/compositions.json` declara os membros, referências locais, relações iniciais e ofertas. As posições das composições são locais e somadas à origem do cenário. O jogador é um binding externo nas reputações do cenário 02.
+`src/data/scenarios.json` configura o jogador e as composições dos cinco primeiros cenários. `src/data/compositions.json` declara membros, referências locais, relações iniciais e ofertas. As posições das composições são locais e somadas à origem do cenário. O jogador é um binding externo nas reputações do cenário 02.
 
 Os JSONs de objetos, eventos, missões, relações, facções e reações conservam as regras anteriores. O mapa fixo continua em `src/content/map.ts`. `src/content/originGates.ts` não monta tabelas simbólicas; essa resolução é responsabilidade da engine.
 
@@ -25,9 +25,7 @@ Em `src/data/quay.json` ficam os preços, as condições de observação e as re
 
 Em `src/data/salinas.json` ficam as regras e a definição do acordo. A montagem `saltPass` de `compositions.json` declara quais ameaças afetam a guia. Outra fera ligada por `routeRisk` entra na descoberta sem que a seleção precise saber seu nome.
 
-Em `src/data/portal.json` ficam os acordos, as relações de bloqueio, os eventos de resolução e a condição de travessia. A variação em `scenarios.json` escolhe as composições de problema e os materiais iniciais.
-
-A prova TypeScript em `src/content/portal/` usa estados de composição e é exercitada nos testes de equivalência. O jogo carrega `portal.json` e `scenarios.json`. [EXP-A02](../../docs/EXP-A02.md).
+O cenário 06 usa `src/content/portal/` para autorar as regras, sortear a variante e montar as margens. O painel consulta o status da composição de compromisso por posto e executor. A configuração e as regras JSON anteriores ficam nas fixtures de regressão. [Validação manual do Portal](../../docs/ECHOWEAVE-0.9.1.md#conferência-manual-do-portal).
 
 ## Diagnósticos
 

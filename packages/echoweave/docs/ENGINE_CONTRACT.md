@@ -879,3 +879,20 @@ O registro valida o esquema, os seletores e as operações que têm proprietári
 O callback de `character` recebe o escopo de definições particulares. Os callbacks de `relation` e `composition` recebem esse escopo como segundo argumento. `scope.self` continua sendo o símbolo da futura instância, e o parâmetro `self` do callback de relação continua sendo a declaração da relação. Um filho com nome local recebe o caminho do pai seguido de categoria e nome. Para pais com ID explícito, o segmento local do pai usa `@` e o ID codificado. IDs explícitos dos filhos preservam suas identidades publicadas. `scope.state(esquema)` declara o estado inicial da composição na receita.
 
 Os helpers geram dados interpretados pelo mesmo caminho do JSON. A versão cobre estado escalar e critérios de composição baseados em bindings de personagens. O despacho segue síncrono por fato e relação inscrita. A escrita de estado produz diagnóstico pelo canal de auditoria.
+
+## EchoWeave e consolidação do Portal — 0.9.1
+
+A Narrative Engine passou a se chamar **EchoWeave**, com a descrição **Declarative Narrative Engine**. O workspace passou para `packages/echoweave` e o export ESM público para `@echoweave/engine`. As assinaturas públicas e o formato declarativo da 0.9.0 continuam vigentes. Os nomes nas seções históricas representam as versões em que foram usados.
+
+Origin Gates registra os módulos autorais do Portal no catálogo comum de produção. O seletor monta Interdição ou Avaria com o mesmo carregador dos demais cenários. O painel filtra as composições de acordo pelos bindings do posto e do executor e lê seu `state.status`. As referências JSON e a montagem anterior do cenário ficam nas fixtures de regressão do jogo.
+
+O [README](../README.md) apresenta a engine e o consumo pelo tarball local. O [Quick Start](QUICK_START.md) acompanha um exemplo executável. O [manual](ENGINE_GUIDE.md) descreve a API vigente por conceito.
+
+### Propostas reservadas
+
+- Distinguir operações determinísticas, sorteios exclusivos, probabilidades independentes e resultados condicionais em eventos. Investigar sequências que dispensem fatos intermediários conservando as garantias de transferência e de outras operações materiais.
+- Avaliar argumentos de callbacks de autoria como fonte de contexto para algumas referências. Callbacks personalizados durante o gameplay constituem outra proposta.
+- Explorar inscrições filtradas pelo contexto dos fatos, emissão de fatos por reações e filas causais, com limites por reação concreta, orçamento global e diagnóstico de ciclos.
+- Investigar observadores de estado, valores derivados reativos e emissão de fatos a partir de transições.
+- Avaliar relações vinculadas a papéis independentemente de seus ocupantes e comportamentos atribuídos por papéis.
+- Retomar a unificação das definições de ataque e a travessia física com continuidade entre regiões ou dimensões em experimentos próprios.

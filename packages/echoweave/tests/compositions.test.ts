@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseReference, ReferenceResolutionError, type CompositionHandle, type NarrativeWorld } from '@origin-gates/narrative-engine';
+import { parseReference, ReferenceResolutionError, type CompositionHandle, type NarrativeWorld } from '@echoweave/engine';
 import { compositionWorld } from './fixtures/compositions.js';
 import { character, defeat, interactWith, mission } from './fixtures/actions.js';
 

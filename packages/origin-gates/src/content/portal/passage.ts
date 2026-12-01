@@ -1,6 +1,6 @@
 import {
   adjustRelation, compositionOf, createAuthoringModule, relationIntensity, relationSource, relationTarget, relationTotal, target,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 
 const author = createAuthoringModule('portal/passage');
 export const problemResolved = 'portalProblemResolved';

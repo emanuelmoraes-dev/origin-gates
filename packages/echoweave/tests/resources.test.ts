@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createEngine, type EventDefinition, type Operation } from '@origin-gates/narrative-engine';
+import { createEngine, type EventDefinition, type Operation } from '@echoweave/engine';
 
 const person = { id: 'carrier', name: 'Carrier', color: '#aabbcc', maxHp: 8 };
 const exchange = {

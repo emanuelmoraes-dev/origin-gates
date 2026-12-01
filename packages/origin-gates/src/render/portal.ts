@@ -1,4 +1,4 @@
-import type { CharacterView, NarrativeWorld } from '@origin-gates/narrative-engine';
+import type { CharacterView, NarrativeWorld } from '@echoweave/engine';
 import { pointPrompt } from './directions';
 
 const banks = [{ key: 'west', name: 'Oeste' }, { key: 'east', name: 'Leste' }];
@@ -6,15 +6,23 @@ export function portalPanel(world: NarrativeWorld, player: CharacterView, nearby
   const gate = world.resolveReference('portal#gate').id;
   const payment = world.definitions.events.portalPay.outcomes[0].operations[0];
   const reward = payment.type === 'transfer' ? payment.legs[0].amount : 0;
-  const agreementStatus = ['encerrado sem crédito', 'acordo em aberto', `${reward} fichas a receber`, 'pagamento recebido'];
+  const agreementStatus = new Map([
+    ['cancelled', 'encerrado sem crédito'],
+    ['active', 'acordo em aberto'],
+    ['fulfilled', `${reward} fichas a receber`],
+    ['paid', 'pagamento recebido'],
+  ]);
   const broken = world.query.compositions({ definitionId: 'portalBreakdown' }).length > 0;
   const blockers = world.query.relations({ definitionId: 'portalObstruction', targetId: gate });
   const sides = banks.map(({ key, name }) => {
     const desk = world.resolveReference(`${key}#desk`);
     const problem = world.query.character(desk.id)!.createdByCompositionId!;
     const blocked = blockers.some(row => row.sourceId === problem && row.intensity > 0);
-    const state = world.query.relations({ definitionId: 'portalAgreementState', sourceId: desk.id, targetId: player.id })[0];
-    return { id: desk.id, name, blocked, agreement: state ? agreementStatus[state.intensity] : blocked ? 'acordo disponível' : 'sem acordo' };
+    const [agreement] = world.query.compositions({ definitionId: 'portalAgreement', bindings: { desk: desk.id, executor: player.id } });
+    const status = agreement?.state?.status;
+    const description = (typeof status === 'string' ? agreementStatus.get(status) : undefined)
+      ?? (blocked ? 'acordo disponível' : 'sem acordo');
+    return { id: desk.id, name, blocked, agreement: description };
   });
   const count = sides.filter(side => side.blocked).length;
   const side = sides.find(item => item.id === target?.id);

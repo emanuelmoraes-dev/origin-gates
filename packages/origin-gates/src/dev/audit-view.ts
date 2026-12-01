@@ -1,4 +1,4 @@
-import type { AuditCategory, AuditRecord } from '@origin-gates/narrative-engine';
+import type { AuditCategory, AuditRecord } from '@echoweave/engine';
 
 export interface AuditFilter {
   category?: AuditCategory | '';

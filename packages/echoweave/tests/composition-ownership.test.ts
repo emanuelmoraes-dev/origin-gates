@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createEngine, type Condition, type EventDefinition, type InstantiateCompositionOperation } from '@origin-gates/narrative-engine';
+import { createEngine, type Condition, type EventDefinition, type InstantiateCompositionOperation } from '@echoweave/engine';
 
 const capture: InstantiateCompositionOperation = {
   type: 'instantiateComposition', definitionId: 'capture', bindings: { group: { compositionOf: 'target' } },

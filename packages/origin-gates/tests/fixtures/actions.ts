@@ -1,4 +1,4 @@
-import type { EventResult, InstanceSnapshot, NarrativeWorld, Position, WorldMap } from '@origin-gates/narrative-engine';
+import type { EventResult, InstanceSnapshot, NarrativeWorld, Position, WorldMap } from '@echoweave/engine';
 
 export interface Driver {
   player: { id: string };

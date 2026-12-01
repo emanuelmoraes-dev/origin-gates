@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { EventResult } from '@origin-gates/narrative-engine';
+import type { EventResult } from '@echoweave/engine';
 import { programmaticWorld } from './fixtures/programmatic.js';
 import { approach, character, exerciseRivals, exerciseTraining, interactWith, mission } from './fixtures/actions.js';
 

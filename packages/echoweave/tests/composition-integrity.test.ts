@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createEngine, parseReference, ReferenceResolutionError, type CompositionConfig, type CompositionDefinition, type DefinitionBatch, type NarrativeWorld, type ReferenceInput } from '@origin-gates/narrative-engine';
+import { createEngine, parseReference, ReferenceResolutionError, type CompositionConfig, type CompositionDefinition, type DefinitionBatch, type NarrativeWorld, type ReferenceInput } from '@echoweave/engine';
 import { compositionDefinitions, compositionEngine, compositionMap, compositionWorld } from './fixtures/compositions.js';
 import { character, interactWith, mission } from './fixtures/actions.js';
 import { createCompositionExample } from '../examples/compositions.js';

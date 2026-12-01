@@ -1,7 +1,7 @@
 import {
   actor, chooseFrom, compositionOf, createAuthoringModule, currentRelation, defineState,
   enumeration, instantiate, matchingComposition, parameter, relationTotal, stateAt, target,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 import { adjacentLiving, obstructionOfTargetBank, problemResolved } from './passage';
 
 const author = createAuthoringModule('portal/agreements');

@@ -1,6 +1,7 @@
 {
-  "name": "@origin-gates/narrative-engine",
-  "version": "0.9.0",
+  "name": "@echoweave/engine",
+  "version": "0.9.1",
+  "description": "Declarative Narrative Engine",
   "type": "module",
   "engines": { "node": ">=22.12.0" },
   "main": "./dist/index.js",
@@ -9,6 +10,7 @@
   "files": ["dist", "docs", "examples", "README.md"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "example:quick-start": "npm run build && node --experimental-strip-types examples/quick-start.ts",
     "typecheck": "tsc -p tsconfig.tests.json --noEmit",
     "test": "npm run build && vitest run"
   },

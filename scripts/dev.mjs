@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const tsc = resolve(dirname(require.resolve('typescript/package.json')), 'bin/tsc');
 const vite = resolve(dirname(require.resolve('vite/package.json')), 'bin/vite.js');
 const children = [
-  spawn(process.execPath, [tsc, '-p', 'tsconfig.json', '--watch', '--preserveWatchOutput'], { cwd: resolve(root, 'packages/narrative-engine'), stdio: 'inherit' }),
+  spawn(process.execPath, [tsc, '-p', 'tsconfig.json', '--watch', '--preserveWatchOutput'], { cwd: resolve(root, 'packages/echoweave'), stdio: 'inherit' }),
   spawn(process.execPath, [vite, '--host', '0.0.0.0'], { cwd: resolve(root, 'packages/origin-gates'), stdio: 'inherit' }),
 ];
 let stopping = false;

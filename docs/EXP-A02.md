@@ -48,14 +48,14 @@ Personagens, relações, composições e a partida aceitam esquemas de campos es
 
 O registro verifica as referências quando conhece a definição do proprietário. Durante a execução, uma seleção de composição sem correspondência não satisfaz `stateEquals`. Uma seleção ambígua produz erro. Escritas exigem proprietário e campo válidos. Uma alteração rejeitada conserva o campo correspondente. Alterações anteriores podem permanecer, conforme a execução sequencial existente. O estado usa um caminho de escrita próprio e audita antes e depois em `state.<campo>`, com identidade do proprietário e a causa da operação. Os saldos usam as operações de transferência já validadas.
 
-Esta versão usa seleção de composição por igualdade de bindings de personagens. Uma varredura do registro local atende ao experimento. Campos aninhados, referências persistidas em estado e inicialização parcial ficam para avaliações futuras. A API de autoria ainda usa IDs para tipos de fato e dados de domínios que já têm contrato próprio. [Contrato 0.9.0](../packages/narrative-engine/docs/ENGINE_CONTRACT.md#estado-narrativo-e-referências-autorais--090).
+Esta versão usa seleção de composição por igualdade de bindings de personagens. Uma varredura do registro local atende ao experimento. Campos aninhados, referências persistidas em estado e inicialização parcial ficam para avaliações futuras. A API de autoria ainda usa IDs para tipos de fato e dados de domínios que já têm contrato próprio. [Contrato 0.9.0](../packages/echoweave/docs/ENGINE_CONTRACT.md#estado-narrativo-e-referências-autorais--090).
 
 ## Provas comportamentais
 
 - Interdição e Avaria foram executadas com RNG controlado contra o Portal JSON e o lote da referência 0.8. A fixture recompila os corpos canônicos que o EXP-A01 demonstrou idênticos ao JSON, usando as formas de autoria da 0.8. Isso preserva as comparações anteriores sem copiar toda a narrativa.
 - Os testes comparam decisões, resultados, fatos, posições, recursos, vínculos e bindings após cada ação. Incluem assinatura simultânea, resolução Leste antes de Oeste, intervenção de um terceiro, cobrança independente, tentativa duplicada e travessia sem acordo ou pagamento. A comparação projeta o status legado para o enum e equipara os vínculos `portalAgreementState` e `portalAgreementLink` por suas pontas, identidade de instância e procedência. Os traces novos identificam a composição do acordo e sua alteração de estado no encadeamento causal.
 - Em ambos os cenários, drenar o caixa antes de cobrar preserva `fulfilled`. Depois de restaurar o caixa, uma tentativa de cobrança aninhada pelo RNG paga uma vez. O pedido externo registra recusa pelo novo predicado `stateEquals`, equivalente à recusa pela comparação numérica da referência.
-- As provas independentes verificam estado de mundo, personagem e relação, igualdade numérica `eq`, inicialização isolada, snapshots congelados, rejeição de campos e valores inválidos, chaves iguais com proprietários distintos e escopos particulares determinísticos. A paridade com e sem auditoria é coberta nos dois caminhos do Portal. [Testes do Portal](../packages/origin-gates/tests/portal-state.test.ts) · [Contexto e autoria](../packages/narrative-engine/tests/contextual-authoring.test.ts) · [Estado narrativo](../packages/narrative-engine/tests/narrative-state.test.ts).
+- As provas independentes verificam estado de mundo, personagem e relação, igualdade numérica `eq`, inicialização isolada, snapshots congelados, rejeição de campos e valores inválidos, chaves iguais com proprietários distintos e escopos particulares determinísticos. A paridade com e sem auditoria é coberta nos dois caminhos do Portal. [Testes do Portal](../packages/origin-gates/tests/portal-state.test.ts) · [Contexto e autoria](../packages/echoweave/tests/contextual-authoring.test.ts) · [Estado narrativo](../packages/echoweave/tests/narrative-state.test.ts).
 
 ## Continuidade
 
@@ -67,7 +67,7 @@ Esta versão usa seleção de composição por igualdade de bindings de personag
 ## Leitura recomendada
 
 1. Leia a declaração do estado, uma reação de mérito e a seleção no pagamento no mesmo módulo. [Acordos em TypeScript](../packages/origin-gates/src/content/portal/agreements.ts).
-2. Compare o status enumerado com a intensidade e as condições antigas. [Portal JSON](../packages/origin-gates/src/data/portal.json).
+2. Compare o status enumerado com a intensidade e as condições antigas. [Portal JSON](../packages/origin-gates/tests/fixtures/portal.json).
 3. Siga o vínculo de bloqueio e seus usos nas duas variantes. [Passagem](../packages/origin-gates/src/content/portal/passage.ts) · [Interdição](../packages/origin-gates/src/content/portal/interdiction.ts) · [Avaria](../packages/origin-gates/src/content/portal/breakdown.ts).
 
 ## Verificação final

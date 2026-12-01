@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import {
   actor, compileDefinitions, compositionOf, createAuthoringModule, createEngine, defineState,
   enumeration, stateAt, target, type DefinitionBatch, type Operation, type StateSchema,
-} from '@origin-gates/narrative-engine';
+} from '@echoweave/engine';
 
 const feedback = { color: '#ffffff', durationMs: 0, message: 'OK' };
 const visitor = { id: 'visitor', name: 'Visitor', color: '#ffff00', maxHp: 20 };

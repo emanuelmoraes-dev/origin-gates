@@ -1,4 +1,4 @@
-import { createEngine, type DefinitionBatch, type WorldMap } from '@origin-gates/narrative-engine';
+import { createEngine, type DefinitionBatch, type WorldMap } from '@echoweave/engine';
 
 // Deliberately literal proof content: no JSON imports or content adapter.
 const player = {
@@ -367,7 +367,7 @@ export function programmaticWorld(scenarioId: 'training' | 'rivals' | 'social', 
   return world;
 }
 
-export function populateTestWorld(world: Pick<import('@origin-gates/narrative-engine').NarrativeWorld, 'createCharacter' | 'createFaction' | 'createRelation' | 'player'>, scenarioId: string) {
+export function populateTestWorld(world: Pick<import('@echoweave/engine').NarrativeWorld, 'createCharacter' | 'createFaction' | 'createRelation' | 'player'>, scenarioId: string) {
   if (scenarioId === 'training') world.createCharacter({ definitionId: 'enemy', position: { x: 5, y: 5 } });
   if (scenarioId === 'rivals') {
     const government = world.createFaction('government');

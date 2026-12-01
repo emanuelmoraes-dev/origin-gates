@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { createWorld, scenarios } from '../content/originGates';
-import type { CharacterView, NarrativeWorld, WorldMap } from '@origin-gates/narrative-engine';
+import type { CharacterView, NarrativeWorld, WorldMap } from '@echoweave/engine';
 import { quayPanel } from './quay';
 import { saltPassPanel } from './saltPass';
 import { portalPanel } from './portal';

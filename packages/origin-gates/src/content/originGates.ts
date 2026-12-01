@@ -1,4 +1,4 @@
-import { createEngine, type AuditOptions, type CharacterConfig, type CompositionConfig, type DefinitionBatch } from '@origin-gates/narrative-engine';
+import { createEngine, type AuditOptions, type CharacterConfig, type DefinitionBatch, type NarrativeWorld } from '@echoweave/engine';
 import player from '../data/objects/player.json';
 import enemy from '../data/objects/enemy.json';
 import socialObjects from '../data/objects/social.json';
@@ -13,40 +13,46 @@ import attack from '../data/events/attack.json';
 import socialEvents from '../data/events/social.json';
 import quay from '../data/quay.json';
 import salinas from '../data/salinas.json';
-import portal from '../data/portal.json';
+import { portalDefinitions, portalScenario } from './portal';
 import { worldMap } from './map';
 
 interface ScenarioDefinition {
-  id: string; name: string; description?: string; player: CharacterConfig;
-  missions: string[]; compositions: CompositionConfig[];
-  variation?: {
-    replace: string;
-    options: readonly { definitionId: string; resources?: Readonly<Record<string, number>> }[];
+  id: string;
+  name: string;
+  description?: string;
+  missions: readonly string[];
+  prepare(random: () => number): {
+    player: CharacterConfig;
+    mount(world: NarrativeWorld): void;
   };
 }
 const engine = createEngine();
 engine.registerDefinitions({
-  characters: [player, enemy, ...Object.values(socialObjects), ...Object.values(reactivityObjects), ...quay.characters, ...salinas.characters, ...portal.characters],
-  factions: [...factions, ...quay.factions], relations: [...Object.values(relations), ...quay.relations, ...salinas.relations, ...portal.relations],
-  reactions: [...Object.values(reactions), ...quay.reactions, ...salinas.reactions, ...portal.reactions], missions,
-  events: [attack, ...Object.values(socialEvents), ...quay.events, ...salinas.events, ...portal.events],
-  compositions: [...compositions, ...salinas.compositions, ...portal.compositions],
+  characters: [player, enemy, ...Object.values(socialObjects), ...Object.values(reactivityObjects), ...quay.characters, ...salinas.characters, ...portalDefinitions.characters!],
+  factions: [...factions, ...quay.factions], relations: [...Object.values(relations), ...quay.relations, ...salinas.relations, ...portalDefinitions.relations!],
+  reactions: [...Object.values(reactions), ...quay.reactions, ...salinas.reactions, ...portalDefinitions.reactions!], missions,
+  events: [attack, ...Object.values(socialEvents), ...quay.events, ...salinas.events, ...portalDefinitions.events!],
+  compositions: [...compositions, ...salinas.compositions, ...portalDefinitions.compositions!],
 } as DefinitionBatch);
-export const scenarios: readonly ScenarioDefinition[] = scenarioData;
+export const scenarios: readonly ScenarioDefinition[] = [
+  ...scenarioData.map(({ player, compositions, ...metadata }): ScenarioDefinition => ({
+    ...metadata,
+    prepare: () => ({
+      player,
+      mount(world) {
+        for (const composition of compositions) world.instantiateComposition(composition);
+      },
+    }),
+  })),
+  portalScenario,
+];
 
 /** File organization belongs to the game; contextual resolution belongs to the engine. */
 export function createWorld(scenarioId: string, audit: AuditOptions = {}, random = Math.random) {
   const scenario = scenarios.find(item => item.id === scenarioId);
   if (!scenario) throw new Error(`Unknown scenario: ${scenarioId}`);
-  const variation = scenario.variation;
-  const selected = variation && variation.options[Math.floor(random() * variation.options.length)];
-  if (variation && !selected) throw new Error('Invalid scenario variation sample');
-  const player = selected?.resources ? { ...scenario.player, resources: { ...scenario.player.resources, ...selected.resources } } : scenario.player;
+  const { player, mount } = scenario.prepare(random);
   const world = engine.createWorld({ scenarioId, map: worldMap, player, missions: scenario.missions, audit });
-  for (const composition of scenario.compositions) {
-    const config = selected && composition.definitionId === variation?.replace
-      ? { ...composition, definitionId: selected.definitionId } : composition;
-    world.instantiateComposition(config);
-  }
+  mount(world);
   return world;
 }

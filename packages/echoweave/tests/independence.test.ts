@@ -7,7 +7,7 @@ it('the whole core and programmatic proof have no transitive game, JSON, DOM or 
   const root = fileURLToPath(new URL('../', import.meta.url));
   const roots = [...ts.sys.readDirectory(resolve(root, 'src'), ['.ts']), ...[
     'tests/programmatic.test.ts', 'tests/engine-api.test.ts', 'tests/compositions.test.ts',
-    'tests/composition-integrity.test.ts', 'examples/programmatic-world.ts', 'examples/compositions.ts',
+    'tests/composition-integrity.test.ts', 'examples/programmatic-world.ts', 'examples/compositions.ts', 'examples/quick-start.ts',
   ].map(path => resolve(root, path))];
   const visited = new Set<string>();
   const walk = (path: string) => {
@@ -18,7 +18,7 @@ it('the whole core and programmatic proof have no transitive game, JSON, DOM or 
     expect(normalized).not.toMatch(/\/(data|content|render)\//);
     for (const imported of ts.preProcessFile(source).importedFiles) {
       expect(imported.fileName).not.toMatch(/phaser|\.json$|@origin-gates\/game/i);
-      if (!imported.fileName.startsWith('.') && imported.fileName !== '@origin-gates/narrative-engine') continue;
+      if (!imported.fileName.startsWith('.') && imported.fileName !== '@echoweave/engine') continue;
       const resolved = ts.resolveModuleName(imported.fileName, path, { module: ts.ModuleKind.NodeNext, moduleResolution: ts.ModuleResolutionKind.NodeNext }, ts.sys).resolvedModule;
       expect(resolved, `${path}: ${imported.fileName}`).toBeDefined();
       walk(resolved!.resolvedFileName);

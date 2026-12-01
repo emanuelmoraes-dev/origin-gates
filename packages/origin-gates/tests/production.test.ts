@@ -13,13 +13,15 @@ import missionDefinitions from '../src/data/missions.json';
 import factionDefinitions from '../src/data/factions.json';
 import quay from '../src/data/quay.json';
 import salinas from '../src/data/salinas.json';
-import portal from '../src/data/portal.json';
+import scenarioData from '../src/data/scenarios.json';
+import portal from './fixtures/portal.json';
+import portalScenario from './fixtures/portal-scenario.json';
 import { approach, defeat, interactWith } from './fixtures/actions';
 const contentSnapshot = () => JSON.stringify({ scenarios, compositions, events, attack, playerDefinition, enemyDefinition, socialDefinitions, observerDefinitions, relationDefinitions, reactionDefinitions, missionDefinitions, factionDefinitions, quay, salinas, portal });
 
 it('loads every production composition, retaining initial characters, positions and structural provenance', () => {
   expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social', 'estiva', 'salinas', 'portal']);
-  for (const scenario of scenarios) {
+  for (const scenario of [...scenarioData, portalScenario]) {
     const world = createWorld(scenario.id, {}, () => 0);
     const mounted = world.query.compositions();
     expect(mounted.map(c => c.definitionId)).toEqual(scenario.compositions.map(c => c.definitionId));

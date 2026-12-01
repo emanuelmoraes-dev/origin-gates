@@ -1,9 +1,7 @@
 import { expect, it } from 'vitest';
-import type { AuditOptions, NarrativeWorld } from '@origin-gates/narrative-engine';
-import { createWorld } from '../src/content/originGates';
-import { createPortalV08 as createAuthoredPortal, portalDefinitions } from './fixtures/portal-v08';
-import original from '../src/data/portal.json';
-import { portalPanel } from '../src/render/portal';
+import type { AuditOptions, NarrativeWorld } from '@echoweave/engine';
+import { createPortalJson, createPortalV08, portalDefinitions } from './fixtures/portal-v08';
+import original from './fixtures/portal.json';
 import { interactWith } from './fixtures/actions';
 
 const categories = ['characters', 'relations', 'events', 'reactions', 'compositions'] as const;
@@ -13,7 +11,6 @@ const variants = [
   { name: 'Interdição', draw: 0, definitionId: 'portalInterdiction', repetitions: 2 },
   { name: 'Avaria', draw: 0.99, definitionId: 'portalBreakdown', repetitions: 1 },
 ] as const;
-const createJsonPortal = (audit: AuditOptions, random: () => number) => createWorld('portal', audit, random);
 
 it('compiles the same portal definition data, preserving every canonical ID and internal order', () => {
   for (const category of categories) {
@@ -30,14 +27,13 @@ function trace(world: NarrativeWorld) {
     id: id.slice(worldId.length),
     parentId: parentId?.slice(worldId.length),
     traceId: traceId.slice(worldId.length),
-    // The production adapter also attaches the catalog of the other five scenarios.
     definitionIds: record.category === 'definition' && record.status === 'attached'
       ? definitionIds.filter(id => portalIds.has(id)).sort() : definitionIds,
   }));
 }
 
 type Journey = 'agreements' | 'thirdParty' | 'independent';
-function runPortal(create: typeof createJsonPortal, variant: typeof variants[number], journey: Journey, enabled: boolean) {
+function runPortal(create: (audit: AuditOptions, random: () => number) => NarrativeWorld, variant: typeof variants[number], journey: Journey, enabled: boolean) {
   let draws = 0;
   const world = create({ enabled, capacity: 5000 }, () => { draws++; return variant.draw; });
   const player = world.player.id;
@@ -51,7 +47,6 @@ function runPortal(create: typeof createJsonPortal, variant: typeof variants[num
     instances: world.inspect.list(),
     characters: world.query.characters(),
     interactions: [gate, ...desks, ...obstacles].map(target => world.query.interaction(player, target)),
-    panel: portalPanel(world, world.query.character(player)!, world.query.adjacent(player)),
   });
   const initial = { map: world.map, ...state() };
   const steps: { result: ReturnType<NarrativeWorld['interact']>; state: ReturnType<typeof state> }[] = [];
@@ -123,10 +118,10 @@ function runPortal(create: typeof createJsonPortal, variant: typeof variants[num
 const journeys = ['agreements', 'thirdParty', 'independent'] as const;
 it.each(variants.flatMap(variant => journeys.map(journey => ({ variant, name: variant.name, journey }))))(
   '$name / $journey produces identical decisions, world state and causal records from both authorship formats', ({ variant, journey }) => {
-    const json = runPortal(createJsonPortal, variant, journey, true);
-    const authored = runPortal(createAuthoredPortal, variant, journey, true);
+    const json = runPortal(createPortalJson, variant, journey, true);
+    const authored = runPortal(createPortalV08, variant, journey, true);
     expect(authored).toEqual(json);
-    for (const create of [createJsonPortal, createAuthoredPortal]) {
+    for (const create of [createPortalJson, createPortalV08]) {
       expect(runPortal(create, variant, journey, false).observations).toEqual(json.observations);
     }
   },

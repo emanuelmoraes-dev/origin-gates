@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { createEngine, type DefinitionBatch, type EventDefinition, type Operation } from '@origin-gates/narrative-engine';
+import { createEngine, type DefinitionBatch, type EventDefinition, type Operation } from '@echoweave/engine';
 
 const choose = { choose: { from: 'target', relation: 'interest', alive: true } } as const;
 const open = { type: 'instantiateComposition', definitionId: 'record', bindings: { client: 'target', visitor: 'actor', subject: choose }, message: 'No subject.' } as const;

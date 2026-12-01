@@ -1,4 +1,4 @@
-import type { DiagnosticExport } from '@origin-gates/narrative-engine';
+import type { DiagnosticExport } from '@echoweave/engine';
 
 /** Game-specific download name; the engine only supplies diagnostic data. */
 export function diagnosticFilename(diagnostic: DiagnosticExport): string {

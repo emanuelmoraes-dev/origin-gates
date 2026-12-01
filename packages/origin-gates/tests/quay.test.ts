@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import type { AuditRecord, NarrativeWorld } from '@origin-gates/narrative-engine';
+import type { AuditRecord, NarrativeWorld } from '@echoweave/engine';
 import { createWorld } from '../src/content/originGates';
 import { quayPanel } from '../src/render/quay';
 

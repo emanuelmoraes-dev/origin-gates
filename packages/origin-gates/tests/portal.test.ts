@@ -17,7 +17,7 @@ function setup(audit = true, random = () => 0) {
   const clear = (side: number) => [act(obstacles[side]), act(obstacles[side])];
   const cross = () => act(gate);
   const agreements = () => world.query.compositions({ definitionId: 'portalAgreement', bindings: { issuer, executor } });
-  const states = () => desks.map(sourceId => world.query.relations({ definitionId: 'portalAgreementState', sourceId, targetId: executor })[0]);
+  const states = () => desks.map(desk => world.query.compositions({ definitionId: 'portalAgreement', bindings: { desk, executor } })[0]);
   const blocks = () => world.query.relations({ definitionId: 'portalObstruction', targetId: gate }).map(row => row.intensity);
   const tokens = (id = executor) => world.query.character(id)!.resources.token ?? 0;
   const panel = () => portalPanel(world, world.query.character(executor)!, world.query.adjacent(executor), world.query.character(gate)).status.join('\n');
@@ -33,36 +33,39 @@ it('addresses two concurrent agreements of the same pair and pays them independe
   const [first] = game.agreements();
   expect(game.sign(0)).toMatchObject({ executed: true, eventId: 'portalReview' });
   expect(game.sign(1)).toMatchObject({ executed: true, eventId: 'portalSign' });
+  expect(game.panel()).toContain('Oeste · ameaça presente · acordo em aberto');
   const [same, second] = game.agreements();
   expect(same).toEqual(first);
   expect(first.id).not.toBe(second.id);
   for (const [index, agreement] of [first, second].entries()) {
     expect(agreement.bindings).toEqual({ issuer: game.issuer, executor: game.executor, desk: game.desks[index], problem: game.problems[index] });
-    expect(game.states()[index]?.createdByCompositionId).toBe(agreement.id);
+    expect(game.states()[index]?.id).toBe(agreement.id);
+    expect(game.world.query.relations({ definitionId: 'portalAgreementLink', sourceId: game.desks[index], targetId: game.executor })[0]?.createdByCompositionId).toBe(agreement.id);
   }
 
   expect(game.act(game.obstacles[1])).toMatchObject({ executed: true, killed: false });
-  expect(game.states().map(row => row?.intensity)).toEqual([1, 1]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['active', 'active']);
   expect(game.act(game.obstacles[1])).toMatchObject({ executed: true, killed: true });
-  expect(game.states().map(row => row?.intensity)).toEqual([1, 2]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['active', 'fulfilled']);
   expect(game.blocks()).toEqual([1, 0]);
   expect(game.cross()).toMatchObject({ executed: false, reason: 'compare' });
   game.clear(0);
-  expect(game.states().map(row => row?.intensity)).toEqual([2, 2]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['fulfilled', 'fulfilled']);
   expect(game.panel()).toContain('Portal · liberado');
   expect(game.cross()).toMatchObject({ executed: true, eventId: 'portalCross', outcomeId: 'admitted' });
   expect(game.tokens()).toBe(0);
 
   expect(game.sign(1)).toMatchObject({ executed: true, eventId: 'portalPay' });
-  expect(game.states().map(row => row?.intensity)).toEqual([2, 3]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['fulfilled', 'paid']);
   expect(game.tokens()).toBe(2);
   expect(game.panel()).toContain('Oeste · livre · 2 fichas a receber');
+  expect(game.panel()).toContain('Leste · livre · pagamento recebido');
   expect(game.sign(1)).toMatchObject({ executed: true, eventId: 'portalReview' });
   expect(game.tokens()).toBe(2);
   expect(game.sign(0)).toMatchObject({ executed: true, eventId: 'portalPay' });
   expect(game.tokens()).toBe(4);
   expect(game.desks.map(game.tokens)).toEqual([0, 0]);
-  expect(game.agreements()).toEqual([first, second]);
+  expect(game.agreements().map(({ id, bindings }) => ({ id, bindings }))).toEqual([first, second].map(({ id, bindings }) => ({ id, bindings })));
 });
 
 it('allows a later agreement for the remaining problem after paying the first', () => {
@@ -72,7 +75,7 @@ it('allows a later agreement for the remaining problem after paying the first', 
   game.sign(0);
   expect(game.sign(0)).toMatchObject({ eventId: 'portalReview' });
   expect(game.sign(1)).toMatchObject({ eventId: 'portalSign' });
-  expect(game.states().map(row => row?.intensity)).toEqual([3, 1]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['paid', 'active']);
   expect(game.agreements().map(row => row.bindings.problem)).toEqual(game.problems);
 });
 
@@ -95,7 +98,8 @@ it('clears a problem resolved by a third party without granting the executor cre
   expect(command()).toMatchObject({ executed: true, killed: false });
   expect(command()).toMatchObject({ executed: true, killed: true });
   expect(game.blocks()).toEqual([1, 0]);
-  expect(game.states()[1]?.intensity).toBe(0);
+  expect(game.states()[1]?.state?.status).toBe('cancelled');
+  expect(game.panel()).toContain('Leste · livre · encerrado sem crédito');
   expect(game.sign(1)).toMatchObject({ eventId: 'portalReview' });
   expect(game.tokens()).toBe(0);
 });
@@ -117,15 +121,15 @@ it('keeps the exact credit after a refused transfer and prevents a reentrant sec
   });
   expect(moveFloat(game.desks[0], game.issuer).executed).toBe(true);
   expect(game.sign(0)).toMatchObject({ executed: false, reason: 'transferUnavailable' });
-  expect(game.states().map(row => row?.intensity)).toEqual([2, 2]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['fulfilled', 'fulfilled']);
   expect(moveFloat(game.issuer, game.desks[0]).executed).toBe(true);
   const nested = game.world.interact({ actorId: game.executor, targetId: game.desks[0], random: () => {
     expect(game.sign(0)).toMatchObject({ executed: true, eventId: 'portalPay' });
     return 0;
   } });
-  expect(nested).toMatchObject({ executed: false, reason: 'compare' });
+  expect(nested).toMatchObject({ executed: false, reason: 'stateEquals' });
   expect(game.tokens()).toBe(2);
-  expect(game.states().map(row => row?.intensity)).toEqual([3, 2]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['paid', 'fulfilled']);
 });
 
 it('keeps consultation silent and produces the same state with auditing enabled or disabled', () => {
@@ -162,10 +166,12 @@ it('chooses Breakdown once at assembly and credits only successful repairs at th
   expect(game.sign(1)).toMatchObject({ eventId: 'portalSign' });
 
   expect(game.act(game.obstacles[1])).toMatchObject({ eventId: 'portalRepair', killed: false, facts: [{ type: 'portalProblemResolved' }] });
+  expect(game.panel()).toContain('Leste · livre · 2 fichas a receber');
+  expect(game.panel()).toContain('Liga 1');
   expect(game.world.query.character(game.obstacles[1])!.alive).toBe(true);
   expect(game.act(game.obstacles[1])).toMatchObject({ executed: false, reason: 'compare' });
   expect([alloy(), alloy(game.obstacles[0]), alloy(game.obstacles[1])]).toEqual([1, 0, 1]);
-  expect(game.states().map(row => row?.intensity)).toEqual([1, 2]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['active', 'fulfilled']);
   expect(game.cross()).toMatchObject({ executed: false });
 
   const { id } = game.world.createCharacter({ definitionId: 'player', position: { x: 3, y: 8 } });
@@ -173,9 +179,9 @@ it('chooses Breakdown once at assembly and credits only successful repairs at th
   expect(game.blocks()).toEqual([1, 0]);
   expect(game.act(game.obstacles[0])).toMatchObject({ eventId: 'portalRepair' });
   expect(game.cross()).toMatchObject({ executed: true });
-  expect(game.states().map(row => row?.intensity)).toEqual([2, 2]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['fulfilled', 'fulfilled']);
   expect(game.sign(1)).toMatchObject({ eventId: 'portalPay' });
-  expect(game.states().map(row => row?.intensity)).toEqual([2, 3]);
+  expect(game.states().map(row => row?.state?.status)).toEqual(['fulfilled', 'paid']);
   expect(game.tokens()).toBe(2);
   expect(draw).toHaveBeenCalledTimes(1);
   expect(setup().blocks()).toEqual([1, 1]);

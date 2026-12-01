@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createEngine } from '@origin-gates/narrative-engine';
+import { createEngine } from '@echoweave/engine';
 import { programmaticWorld } from './fixtures/programmatic.js';
 import { defeat, interactWith, mission } from './fixtures/actions.js';
 

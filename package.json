@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.12.0" },
-  "workspaces": ["packages/narrative-engine", "packages/origin-gates"],
+  "workspaces": ["packages/echoweave", "packages/origin-gates"],
   "scripts": {
     "dev": "npm run build:engine && node scripts/dev.mjs",
-    "build:engine": "npm run build --workspace=@origin-gates/narrative-engine",
+    "build:engine": "npm run build --workspace=@echoweave/engine",
     "build": "npm run build --workspace=@origin-gates/game",
     "test": "npm run build:engine && vitest run",
     "typecheck": "npm run build:engine && npm run typecheck --workspaces && tsc --noEmit",

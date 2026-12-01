@@ -1,4 +1,4 @@
-import type { CharacterView, NarrativeWorld } from '@origin-gates/narrative-engine';
+import type { CharacterView, NarrativeWorld } from '@echoweave/engine';
 import { pointPrompt } from './directions';
 
 const name = (character: CharacterView) => character.label ?? character.name;

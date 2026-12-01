@@ -15,16 +15,31 @@ const require = createRequire(import.meta.url);
 const tsc = resolve(dirname(require.resolve('typescript/package.json')), 'bin/tsc');
 const run = (args, cwd) => execFileSync(process.execPath, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 try {
-  const packed = JSON.parse(run([npm, 'pack', '--json', '--ignore-scripts', '--pack-destination', session], resolve(root, 'packages/narrative-engine')))[0];
+  const workspace = resolve(root, 'packages/echoweave');
+  const { name, version } = JSON.parse(readFileSync(resolve(workspace, 'package.json'), 'utf8'));
+  const packed = JSON.parse(run([npm, 'pack', '--json', '--ignore-scripts', '--pack-destination', session], workspace))[0];
+  if (packed.name !== name || packed.version !== version) throw new Error('Unexpected EchoWeave tarball identity');
   if (packed.files.some(f => /^(src|tests)\//.test(f.path))) throw new Error('Source/tests leaked into the package');
   const consumer = resolve(session, 'app'); mkdirSync(consumer);
-  writeFileSync(resolve(consumer, 'package.json'), JSON.stringify({ name: 'independent-consumer', private: true, type: 'module', dependencies: { '@origin-gates/narrative-engine': `file:${resolve(session, packed.filename).replaceAll('\\', '/')}` } }));
+  writeFileSync(resolve(consumer, 'package.json'), JSON.stringify({ name: 'independent-consumer', private: true, type: 'module', dependencies: { '@echoweave/engine': `file:${resolve(session, packed.filename).replaceAll('\\', '/')}` } }));
   writeFileSync(resolve(consumer, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', lib: ['ES2022'], types: [], strict: true, outDir: 'out', skipLibCheck: false }, include: ['index.ts'] }));
   copyFileSync(resolve(root, 'scripts/consumer/index.ts'), resolve(consumer, 'index.ts'));
   run([npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund'], consumer);
   run([tsc, '-p', 'tsconfig.json'], consumer);
   run([resolve(consumer, 'out/index.js')], consumer);
+  const example = resolve(consumer, 'quick-start.ts');
+  copyFileSync(resolve(consumer, 'node_modules/@echoweave/engine/examples/quick-start.ts'), example);
+  const quickStart = run(['--experimental-strip-types', example], consumer);
+  const expected = [
+    'Estação pronta antes da entrega? false',
+    'Peça entregue.',
+    'Fato emitido partDelivered',
+    'Estação pronta depois da entrega? true',
+    'Segunda tentativa transferUnavailable',
+  ];
+  if (quickStart.trim().replaceAll('\r\n', '\n') !== expected.join('\n')) throw new Error(`Unexpected Quick Start output:\n${quickStart}`);
   console.log(`Independent packed consumer passed: ${packed.filename}; ESM, declarations, compositions, interaction, queries, TypeScript authorship, scoped bindings, narrative state and blocked deep imports.`);
+  console.log('Quick Start passed from the installed package.');
 } catch (error) {
   if (error.stdout) process.stderr.write(error.stdout);
   if (error.stderr) process.stderr.write(error.stderr);

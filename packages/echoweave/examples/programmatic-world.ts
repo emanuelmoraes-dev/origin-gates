@@ -1,4 +1,4 @@
-import { createEngine } from '@origin-gates/narrative-engine';
+import { createEngine } from '@echoweave/engine';
 
 /** Executed by tests/examples.test.ts; no JSON or browser required. */
 export function createExample() {
