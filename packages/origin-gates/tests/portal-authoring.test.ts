@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { AuditOptions, NarrativeWorld } from '@origin-gates/narrative-engine';
 import { createWorld } from '../src/content/originGates';
-import { createAuthoredPortal, portalDefinitions } from '../src/content/portal';
+import { createPortalV08 as createAuthoredPortal, portalDefinitions } from './fixtures/portal-v08';
 import original from '../src/data/portal.json';
 import { portalPanel } from '../src/render/portal';
 import { interactWith } from './fixtures/actions';

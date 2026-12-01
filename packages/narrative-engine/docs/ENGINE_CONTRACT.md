@@ -837,3 +837,45 @@ O callback de `composition` é uma receita síncrona. `scope.character` e `scope
 O caminho de autoria, o símbolo local, o ID de definição e o ID concreto têm durações próprias. O caminho organiza a fonte e ajuda a gerar e diagnosticar IDs de definição. O símbolo local é interpretado no contexto de uma montagem. A mesma definição pode gerar instâncias independentes com suas próprias chaves, bindings e procedência. `createdByCompositionId` continua registrando a origem estrutural de uma instância.
 
 Receitas executam ao construir a declaração. O coletor entrega apenas dados e o interpretador continua aplicando condições e operações canônicas. Facções, ofertas e missões legadas continuam disponíveis pelo registro de dados. A receita cobre personagens, relações e parâmetros locais. Para papéis, membros de outras categorias ou campos sem referências diretas, use o contrato canônico. Erros de autoria incluem o caminho da declaração quando disponível. O registro e a montagem preservam os diagnósticos canônicos, sem mapa de origem para arquivos TypeScript.
+
+## Estado narrativo e referências autorais — 0.9.0
+
+### Esquema, inicialização e consulta
+
+Definições de personagem, relação e composição aceitam `state`. `WorldConfig.state` declara o estado da partida. Cada esquema é um objeto plano cujas chaves contêm uma declaração com `type` e `initial`. Os tipos são `number` finito com `min` e `max` inclusivos opcionais, `boolean`, `string` e `enum` com uma lista não vazia de strings distintas em `values`. Cada campo declarado exige um inicial válido. A criação faz um registro independente por instância.
+
+O esquema é opcional. A consulta de uma instância válida sem estado devolve um snapshot vazio. Um campo não declarado está ausente desse snapshot. Uma regra que tenta usar uma propriedade inexistente recebe erro quando seu proprietário é identificado. `null` e `undefined` são inválidos como valores declarados ou escritos. `world.query.state(id)` devolve uma cópia congelada. Omitir o ID ou usar `'world'` consulta a partida. As visualizações de personagem, relação e composição, a inspeção de instâncias e o diagnóstico da partida também podem incluir `state`.
+
+### Contexto e comandos canônicos
+
+`compare` aceita `eq` para igualdade numérica exata. `stateEquals` usa igualdade estrita entre o campo e o valor declarado. `setState` atribui um valor e `incrementState` soma `delta` a um campo numérico.
+
+```json
+{
+  "type": "setState",
+  "state": {
+    "owner": {
+      "matchingComposition": "portalAgreement",
+      "bindings": { "desk": "target", "executor": "actor" }
+    },
+    "key": "status"
+  },
+  "value": "paid"
+}
+```
+
+A referência em `state.owner` pode designar `world`, ator, alvo, relação inscrita, suas pontas, composição criadora ou binding capturado conforme o contexto da regra. `"relation"` e `{ "compositionOf": "relation" }` requerem uma reação. Uma referência `{ "binding": "problem", "definitionId": "portalAgreement" }` fixa a **definição** da composição criadora que forneceu o parâmetro. A validação de inscrição verifica essa procedência e a presença do binding antes de confirmar a relação. O JSON anterior com apenas `binding` mantém a resolução lexical já existente.
+
+`matchingComposition` usa uma definição de composição e pelo menos um binding explícito, mapeando parâmetros de personagem a `actor` ou `target`. Usa os mesmos critérios de igualdade concreta da consulta de composições. Zero correspondências torna `instanceExists` e `stateEquals` falsos. `instanceExists` pode ser negado. Mais de uma correspondência produz erro de ambiguidade. As operações de escrita exigem um proprietário concreto. Uma referência à definição isolada consiste apenas em seu ID.
+
+O registro valida o esquema, os seletores e as operações que têm proprietário conhecido, inclusive a composição selecionada e a relação cujo tipo inscreve a reação. Os proprietários que dependem dos participantes concretos são validados durante a execução. Cada alteração valida tipo, enumeração e limites antes de escrever. A operação registra a propriedade `state.<campo>` no trace, com antes e depois. Uma mutação inválida preserva seu campo. Operações anteriores de uma sequência podem já ter sido aplicadas. O estado narrativo tem espaço próprio, separado de HP, recursos, identidade, papéis e intensidade relacional. Transferências continuam com a preparação material da 0.5.0 e a revalidação de admissão da 0.6.0.
+
+### Autoria
+
+`defineState` valida e congela uma cópia do esquema. `enumeration` preserva os literais aceitos. `stateAt(referência, esquema)` expõe os campos tipados e oferece `isEqual`, `set` e, para números, `increment`. A referência é explícita. `actor`, `target`, `currentRelation` e `compositionOf` descrevem contextos que o interpretador resolverá. `relationIntensity` e `relationTotal` constroem comparações. `adjustRelation` constrói a operação existente.
+
+`parameter(nome, categoria)` cria um objeto autoral que a receita anexa com `scope.parameter(parâmetro)`. `parâmetro.captured()` produz uma referência ao binding da composição criadora numa reação. `parâmetro.bind(atorOuAlvo)` é usado por `matchingComposition` e `instantiate`. `instantiate` também aceita `compositionOf(alvo)` e `chooseFrom` nas categorias correspondentes. `parâmetro.external(referência)` e `compositionConfig` constroem uma configuração de montagem externa. A identidade do objeto proprietário é verificada ao usar os pares. Chaves iguais em composições distintas não tornam os parâmetros intercambiáveis. Os bindings concretos só são capturados na montagem.
+
+O callback de `character` recebe o escopo de definições particulares. Os callbacks de `relation` e `composition` recebem esse escopo como segundo argumento. `scope.self` continua sendo o símbolo da futura instância, e o parâmetro `self` do callback de relação continua sendo a declaração da relação. Um filho com nome local recebe o caminho do pai seguido de categoria e nome. Para pais com ID explícito, o segmento local do pai usa `@` e o ID codificado. IDs explícitos dos filhos preservam suas identidades publicadas. `scope.state(esquema)` declara o estado inicial da composição na receita.
+
+Os helpers geram dados interpretados pelo mesmo caminho do JSON. A versão cobre estado escalar e critérios de composição baseados em bindings de personagens. O despacho segue síncrono por fato e relação inscrita. A escrita de estado produz diagnóstico pelo canal de auditoria.

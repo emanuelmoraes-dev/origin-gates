@@ -1,4 +1,7 @@
-import { compileDefinitions, createAuthoringModule, createEngine, type CharacterView } from '@origin-gates/narrative-engine';
+import {
+  actor, compileDefinitions, compositionConfig, createAuthoringModule, createEngine, defineState, enumeration,
+  matchingComposition, parameter, stateAt, type CharacterView,
+} from '@origin-gates/narrative-engine';
 
 function assert(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
 const engine = createEngine();
@@ -58,12 +61,38 @@ const host = authoredWorld.instantiateComposition({ definitionId: workshop.id, o
 const greeting = authoredWorld.interact({ actorId: authoredWorld.player.id, targetId: host.id, random: () => 0 });
 assert(greeting.executed && greeting.eventId === 'consumer/workshop/events/inspect', 'Packed TypeScript authorship failed');
 
+const owner = parameter('owner', 'character');
+const receiptSchema = defineState({ status: enumeration(['open', 'closed'], 'open') });
+const receipt = author.composition('receipt', scope => {
+  scope.parameter(owner);
+  scope.state(receiptSchema);
+});
+const currentReceipt = matchingComposition(receipt, [owner.bind(actor)]);
+const { status } = stateAt(currentReceipt, receiptSchema);
+const closeReceipt = author.event('closeReceipt', {
+  conditions: [status.isEqual('open')],
+  outcomes: [{
+    id: 'closed', weight: 1, operations: [status.set('closed')],
+    feedback: { color: '#ffffff', durationMs: 0, message: 'Encerrado' },
+  }],
+});
+authoredWorld.registerDefinitions(compileDefinitions([closeReceipt]));
+const buyer = authoredWorld.player.id;
+const ticket = authoredWorld.instantiateComposition(compositionConfig(receipt, { origin: { x: 0, y: 0 } }, [owner.external(buyer)]));
+const initial = authoredWorld.query.state(ticket.id);
+assert(authoredWorld.command({ actorId: buyer, targetId: host.id, eventId: closeReceipt.id, random: () => 0 }).executed, 'Packed state operation failed');
+assert(initial.status === 'open' && Object.isFrozen(initial) && authoredWorld.query.state(ticket.id).status === 'closed', 'Packed state snapshot failed');
+
 // This uncalled function verifies readonly declarations against the packed d.ts.
 function readonlyContract(view: CharacterView) {
   // @ts-expect-error A consumer cannot mutate a query result.
   view.hp = 1;
   // @ts-expect-error Balances are detached readonly data in the public package.
   view.resources.token = 1;
+  // @ts-expect-error The packed definition preserves enum literals.
+  status.set('invalid');
+  // @ts-expect-error Narrative state is detached readonly data in the public package.
+  initial.status = 'closed';
 }
 void readonlyContract;
 let blocked = false;

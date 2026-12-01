@@ -2,6 +2,7 @@ import { AuditLog, audited, note, type AuditOptions, type AuditScope } from './a
 import { DefinitionRegistry, ownData } from './definitions.js';
 import { createCharacterInstance, type CharacterConfig } from './instances.js';
 import { bindRootSymbol } from './references.js';
+import { initialState, validateStateSchema, type StateSchema } from './narrative-state.js';
 import { createIdentityStore, type FactionState, type GameState, type IdentityStore, type MissionState, type RelationState, type WorldMap } from './state.js';
 
 export interface WorldConfig {
@@ -9,6 +10,7 @@ export interface WorldConfig {
   player: CharacterConfig;
   scenarioId?: string;
   audit?: AuditOptions | AuditLog;
+  state?: StateSchema;
   /** Content adapters can enable a subset; additions enable newly registered missions. */
   missions?: readonly string[];
 }
@@ -33,10 +35,13 @@ export function createWorldState(definitions: DefinitionRegistry, config: WorldC
     if (!Array.isArray(map) || !map.length || !Array.isArray(map[0]) || !map[0].length || map.some(row => !Array.isArray(row) || row.length !== map[0].length || row.some(tile => tile !== 'land' && tile !== 'water'))) throw new Error('Invalid rectangular land/water map');
     const registry = definitions.fork();
     const catalog = registry.catalog();
+    const stateSchema = ownData(config.state);
+    if (stateSchema !== undefined) validateStateSchema(stateSchema);
     const enabled = config.missions ?? Object.keys(catalog.missions);
     for (const id of enabled) if (!Object.hasOwn(catalog.missions, id)) throw new Error(`Unknown mission: ${id}`);
     const world = {
       ...createIdentityStore(audit), scenario: config.scenarioId ?? 'external', map, definitions: registry,
+      ...(stateSchema === undefined ? {} : { stateSchema, ...initialState(stateSchema) }),
       entities: [],
       rootSymbols: Object.create(null), compositionAliases: Object.create(null),
       get missions() { return Object.values((this as IdentityStore).instances).filter((item): item is MissionState => item.kind === 'mission'); },
@@ -52,6 +57,7 @@ export function createWorldState(definitions: DefinitionRegistry, config: WorldC
     world.player = createCharacterInstance(world, config.player, current, false);
     if (config.player.key !== 'player') bindRootSymbol(world, 'player', world.player.id, current);
     note(current, { category: 'world', status: 'configured', instanceIds: [world.player.id], data: { auxiliary: 'player', map } });
+    if (world.state !== undefined) note(current, { category: 'world', status: 'configured', data: { auxiliary: 'narrativeState', state: world.state } });
     return world;
   });
 }

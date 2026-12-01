@@ -4,6 +4,7 @@ import { createCharacterInstance, createFactionInstance, prepareCharacter, type 
 import { compositionScope, parseReference, ReferenceResolutionError, requireReference, resolveReference, validateAlias, type ReferenceInput, type ResolutionContext } from './references.js';
 import { createRelation, identity, instanceIdAt, prepareRelation, registerInstance, type CompositionState, type GameState, type InstanceIdentity, type Position, type RelationState, type WorldInstance } from './state.js';
 import type { CompositionConfig, CompositionReference } from './composition-types.js';
+import { initialState } from './narrative-state.js';
 
 function spatialPosition(world: GameState, position: Position): void {
   validatePosition(position);
@@ -36,7 +37,7 @@ function prepareComposition(world: GameState, config: CompositionConfig, scope?:
   symbols.self = id;
   for (const item of [...factions, ...characters, ...relations]) if (item.key !== undefined) symbols[item.key] = item.id;
   const roles: Record<string, string | null> = Object.fromEntries(Object.keys(definition.roles ?? {}).map(key => [key, null]));
-  const composition: CompositionState = { id, definitionId: definition.id, kind: 'composition', origin: request.origin, key: request.key, symbols, bindings, roles };
+  const composition: CompositionState = { id, definitionId: definition.id, kind: 'composition', origin: request.origin, key: request.key, symbols, bindings, roles, ...initialState(definition.state) };
   const instances: Record<string, InstanceIdentity> = { ...world.instances, [id]: composition };
   for (const item of [...factions, ...characters, ...relations]) instances[item.id] = { id: item.id, definitionId: item.definitionId, kind: item.kind };
   const plannedRelations = [...world.relationInstances];
@@ -88,7 +89,7 @@ function prepareComposition(world: GameState, config: CompositionConfig, scope?:
   const relationPlans = relations.map(item => {
     const sourceId = lookup(item.source)!.id;
     const targetId = lookup(item.target)!.id;
-    const { value } = prepareRelation(prospective, item.definitionId, sourceId, targetId, item.intensity, bindings);
+    const { value } = prepareRelation(prospective, item.definitionId, sourceId, targetId, item.intensity, composition);
     const plan: RelationState = { id: item.id, definitionId: item.definitionId, kind: 'relation', sourceId, targetId, intensity: value };
     plannedRelations.push(plan);
     return plan;

@@ -1,4 +1,6 @@
-# Origin Gates — Narrative Engine 0.8.0 candidata
+# Origin Gates — Narrative Engine 0.9.0 candidata
+
+**EXP-A02 · Autoria semântica e estado narrativo.** A composição experimental do acordo guarda seu ciclo de vida. O TypeScript liga condições e operações a parâmetros e contextos explícitos. [Relatório e roteiro de leitura](docs/EXP-A02.md).
 
 **EXP-A01 · Autoria narrativa em TypeScript.** A engine oferece autoria opcional com referências diretas, definições inline e símbolos locais. A prova reorganiza o Portal das Duas Margens por responsabilidade e mantém o JSON como fonte do jogo. [Relatório e roteiro de leitura](docs/EXP-A01.md).
 
@@ -64,7 +66,7 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 
 ## Conteúdo, API e diagnósticos
 
-- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#autoria-typescript-declarativa--080).
+- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#estado-narrativo-e-referências-autorais--090).
 - [Exemplo completo de consumidor](scripts/consumer/index.ts), compilado e executado pela prova do tarball.
 - [Exemplo de composições](packages/narrative-engine/examples/compositions.ts).
 - [Cenários](packages/origin-gates/src/data/scenarios.json): jogador, missões habilitadas e instanciações das composições.
@@ -85,9 +87,9 @@ A reorganização preserva os 302 testes anteriores. As unidades que antes usava
 
 | Local | Testes atuais |
 |---|---:|
-| Engine, incluindo integridade da camada de autoria | 327 |
-| Jogo, incluindo equivalência dos formatos no Portal | 58 |
+| Engine, incluindo autoria, contexto e estado narrativo | 338 |
+| Jogo, incluindo equivalência semântica no Portal | 67 |
 | Fronteira arquitetural na raiz | 10 |
-| Total | 395 |
+| Total | 415 |
 
 A equivalência dos três primeiros cenários compara identidades correspondentes, vínculos e propriedades. No cais, nas Salinas e no portal, os testes repetem o mesmo percurso com a auditoria ligada e desligada e comparam o estado final. A partida vive em memória e reinicia ao trocar de cenário.

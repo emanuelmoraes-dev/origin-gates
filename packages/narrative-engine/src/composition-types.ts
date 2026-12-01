@@ -1,5 +1,6 @@
 import type { InteractionBinding, Position, WorldInstance } from './state.js';
 import type { ReferenceInput, ResolutionContext } from './references.js';
+import type { StateSchema } from './narrative-state.js';
 
 /** Parameters are captured concrete instance references, not expressions. */
 export type CompositionReference = ReferenceInput | { readonly parameter: string };
@@ -11,6 +12,7 @@ export interface CompositionOffer {
 }
 export interface CompositionDefinition {
   readonly id: string;
+  readonly state?: StateSchema;
   readonly characters?: readonly {
     readonly key: string; readonly definitionId: string; readonly position: Position;
     readonly label?: string; readonly faction?: CompositionReference;

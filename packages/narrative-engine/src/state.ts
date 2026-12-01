@@ -1,5 +1,7 @@
 import type { DefinitionRegistry, FactionDefinition } from './definitions.js';
 import type { EventDefinition, Fact, ReactionDefinition } from './events.js';
+import type { ContextualReference } from './contextual.js';
+import { initialState, type StateSchema, type StateValues } from './narrative-state.js';
 import { AuditLog, audited, auditScope, auditSource, mutation, note, type AuditScope } from './audit.js';
 import { inspectInstance } from './inspection.js';
 
@@ -17,6 +19,7 @@ export interface ObjectDefinition {
   readonly attackable?: boolean;
   readonly interactions?: readonly InteractionBinding[];
   readonly offer?: OfferDefinition;
+  readonly state?: StateSchema;
 }
 export interface Identity { readonly id: string; readonly definitionId: string; readonly createdByCompositionId?: string }
 export interface OfferDefinition {
@@ -36,6 +39,7 @@ export interface EntityState extends Identity {
   offer?: MissionOffer;
   label?: string;
   references: Record<string, string>;
+  readonly state?: StateValues;
 }
 export type Tile = 'land' | 'water';
 export type WorldMap = readonly (readonly Tile[])[];
@@ -58,10 +62,12 @@ export interface RelationDefinition {
   readonly targetKinds: readonly WorldInstance['kind'][];
   readonly unique: boolean;
   readonly intensity?: { readonly min: number; readonly max: number };
+  readonly state?: StateSchema;
 }
 export interface RelationState extends Identity {
   readonly kind: 'relation'; readonly sourceId: string; readonly targetId: string;
   intensity: number;
+  readonly state?: StateValues;
 }
 export interface CompositionState extends Identity {
   readonly kind: 'composition';
@@ -70,6 +76,7 @@ export interface CompositionState extends Identity {
   readonly symbols: Readonly<Record<string, string>>;
   readonly bindings: Readonly<Record<string, string>>;
   readonly roles: Record<string, string | null>;
+  readonly state?: StateValues;
 }
 export type WorldInstance = EntityState | MissionState | FactionState | RelationState | CompositionState;
 /** Sufficient for reference/category validation, including not-yet-created members. */
@@ -109,6 +116,8 @@ export function compositionOwner(world: GameState, instance: Identity): Composit
 export interface GameState extends IdentityStore {
   scenario: string;
   readonly map: WorldMap;
+  readonly stateSchema?: StateSchema;
+  readonly state?: StateValues;
   readonly definitions: DefinitionRegistry;
   readonly rootSymbols: Record<string, string>;
   readonly compositionAliases: Record<string, string>;
@@ -130,7 +139,7 @@ export interface GameState extends IdentityStore {
 export function createEntity(definition: ObjectDefinition, position: Position, store: IdentityStore, interactions?: readonly InteractionBinding[], scope?: AuditScope, createdByCompositionId?: string): EntityState {
   return audited(auditSource(store, scope), { category: 'operation', definitionIds: definition ? [definition.id] : [], data: { type: 'createEntity' } }, current => {
   if (!definition) throw new Error('Unknown character definition');
-  const entity: EntityState = { ...identity(store, definition.id, current, createdByCompositionId), kind: 'character', definition, position: { ...position }, hp: definition.maxHp, attributes: { damage: definition.damage ?? 10 }, resources: {}, interactions, references: {} };
+  const entity: EntityState = { ...identity(store, definition.id, current, createdByCompositionId), kind: 'character', definition, position: { ...position }, hp: definition.maxHp, attributes: { damage: definition.damage ?? 10 }, resources: {}, interactions, references: {}, ...initialState(definition.state) };
   registerInstance(store, entity, current);
   return entity;
   });
@@ -138,18 +147,33 @@ export function createEntity(definition: ObjectDefinition, position: Position, s
 
 /** Shared pure validation, also used against a prospective composition lookup. */
 type RelationValidationWorld = Pick<GameState, 'relationDefinitions' | 'relationInstances' | 'reactionDefinitions'> & InstanceLookup;
+interface ReactionOwner { definitionId: string; bindings: Readonly<Record<string, unknown>> }
 /** Check the lexical parameters before enrolling a relation in any fact dispatch. */
-export function validateReactionBindings(rule: ReactionDefinition, bindings?: Readonly<Record<string, unknown>>): void {
+export function validateReactionBindings(rule: ReactionDefinition, owner?: ReactionOwner): void {
+  const refs: ContextualReference[] = [];
   for (const condition of rule.when) {
-    if (typeof condition === 'string' || condition.type !== 'sameInstance') continue;
-    for (const ref of [condition.left, condition.right]) {
-      if (typeof ref === 'object' && 'binding' in ref && (!bindings || !Object.hasOwn(bindings, ref.binding))) {
-        throw new Error(`Missing reaction binding: ${ref.binding} (rule ${rule.id})`);
-      }
+    if (typeof condition === 'string') continue;
+    if (condition.type === 'sameInstance') refs.push(condition.left, condition.right);
+    if (condition.type === 'instanceExists') refs.push(condition.instance);
+    if (condition.type === 'stateEquals' && condition.state.owner !== 'world') refs.push(condition.state.owner);
+  }
+  for (const operation of rule.operations) {
+    if ((operation.type === 'setState' || operation.type === 'incrementState') && operation.state.owner !== 'world') refs.push(operation.state.owner);
+  }
+  for (const ref of refs) {
+    if (typeof ref === 'string') continue;
+    if ('binding' in ref && (!owner || !Object.hasOwn(owner.bindings, ref.binding))) {
+      throw new Error(`Missing reaction binding: ${ref.binding} (rule ${rule.id})`);
+    }
+    if ('compositionOf' in ref && ref.compositionOf === 'relation' && !owner) {
+      throw new Error(`Missing reaction composition (rule ${rule.id})`);
+    }
+    if ('definitionId' in ref && ref.definitionId !== undefined && owner?.definitionId !== ref.definitionId) {
+      throw new Error(`Wrong reaction composition: expected ${ref.definitionId} (rule ${rule.id})`);
     }
   }
 }
-export function prepareRelation(world: RelationValidationWorld, definitionId: string, sourceId: string, targetId: string, intensity: number, bindings?: CompositionState['bindings']) {
+export function prepareRelation(world: RelationValidationWorld, definitionId: string, sourceId: string, targetId: string, intensity: number, owner?: ReactionOwner) {
   const definition = validateRelationEndpoints(world, definitionId, sourceId, targetId);
   const value = normalizeIntensity(definition, intensity);
   if (definition.unique && world.relationInstances.some(r => r.definitionId === definitionId && r.sourceId === sourceId && r.targetId === targetId)) {
@@ -158,21 +182,28 @@ export function prepareRelation(world: RelationValidationWorld, definitionId: st
   const rules = [...new Set(definition.reactions)].map(ruleId => {
     const rule = world.reactionDefinitions[ruleId];
     if (!rule) throw new Error(`Unknown reaction rule: ${ruleId}`);
-    validateReactionBindings(rule, bindings);
+    validateReactionBindings(rule, owner);
     return { ruleId, on: rule.on };
   });
   return { definition, value, rules };
 }
 export function createRelation(world: GameState, definitionId: string, sourceId: string, targetId: string, intensity: number, scope?: AuditScope, createdByCompositionId?: string): RelationState {
   return audited(auditSource(world, scope), { category: 'operation', instanceIds: [sourceId, targetId], definitionIds: [definitionId], data: { type: 'createRelation', intensity } }, current => {
-  const bindings = createdByCompositionId === undefined ? undefined : resolve(world, createdByCompositionId, 'composition').bindings;
-  const { definition, value, rules } = prepareRelation(world, definitionId, sourceId, targetId, intensity, bindings);
-  const relation: RelationState = { ...identity(world, definition.id, current, createdByCompositionId), kind: 'relation', sourceId, targetId, intensity: value };
+  const owner = createdByCompositionId === undefined ? undefined : resolve(world, createdByCompositionId, 'composition');
+  const { definition, value, rules } = prepareRelation(world, definitionId, sourceId, targetId, intensity, owner);
+  const relation: RelationState = { ...identity(world, definition.id, current, createdByCompositionId), kind: 'relation', sourceId, targetId, intensity: value, ...initialState(definition.state) };
   registerInstance(world, relation, current);
   for (const rule of rules) (world.factSubscriptions[rule.on] ??= []).push({ relationId: relation.id, ruleId: rule.ruleId });
   note(current, { category: 'dispatch', status: 'subscribed', instanceIds: [relation.id], data: { rules } });
   return relation;
   });
+}
+
+export function matchingCompositions(world: GameState, definitionId?: string, bindings?: Readonly<Record<string, string>>): CompositionState[] {
+  const criteria = Object.entries(bindings ?? {});
+  return Object.values(world.instances).filter((item): item is CompositionState =>
+    item.kind === 'composition' && (definitionId === undefined || item.definitionId === definitionId)
+    && criteria.every(([key, id]) => Object.hasOwn(item.bindings, key) && item.bindings[key] === id));
 }
 
 function validateRelationEndpoints(world: Pick<GameState, 'relationDefinitions'> & InstanceLookup, definitionId: string, sourceId: string, targetId: string): RelationDefinition {

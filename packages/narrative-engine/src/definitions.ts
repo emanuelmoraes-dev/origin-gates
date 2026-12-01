@@ -4,6 +4,10 @@ import { audited, note, type AuditLog, type AuditScope } from './audit.js';
 import type { CompositionDefinition } from './composition-types.js';
 import { parseReference, validateName, type ReferenceInput } from './references.js';
 import { instanceKinds, validateReactionBindings, type WorldInstance } from './state.js';
+import {
+  requireStateField, validateStateKey, validateStateOperation, validateStateSchema, validateStateValue,
+  type StateCondition, type StateOperation,
+} from './narrative-state.js';
 
 export interface FactionDefinition { readonly id: string; readonly name: string }
 export interface DefinitionBatch {
@@ -146,37 +150,82 @@ function valueRule(raw: unknown, catalog: DefinitionCatalog, inComparison = fals
     default: throw new Error(`Invalid definitions: unknown value source ${String(v.source)}`);
   }
 }
+
+function contextualRule(raw: unknown, catalog: DefinitionCatalog, inReaction: boolean): CompositionDefinition | undefined {
+  if (typeof raw === 'string') {
+    member(raw, [...participants, 'relation']);
+    if (raw === 'relation') check(inReaction, 'current relation requires a reaction');
+    return;
+  }
+  const reference = object(raw);
+  if (Object.hasOwn(reference, 'matchingComposition')) {
+    check(Object.keys(reference).length === 2, 'invalid composition match');
+    ref(catalog.compositions, reference.matchingComposition);
+    const definition = catalog.compositions[reference.matchingComposition as string];
+    const bindings = Object.entries(object(reference.bindings));
+    check(bindings.length > 0, 'composition match requires explicit bindings');
+    for (const [key, value] of bindings) {
+      ref(definition.parameters ?? {}, key);
+      check(definition.parameters![key].kind === 'character', `composition match requires a character parameter: ${key}`);
+      member(value, ['actor', 'target']);
+    }
+    return definition;
+  }
+  if (Object.hasOwn(reference, 'compositionOf')) {
+    if (reference.compositionOf !== 'relation') { ownerRef(reference); return; }
+    check(inReaction, 'relation owner requires a reaction');
+    check(Object.keys(reference).every(key => key === 'compositionOf' || key === 'definitionId'), 'invalid relation owner reference');
+    if (reference.definitionId === undefined) return;
+    ref(catalog.compositions, reference.definitionId);
+    return catalog.compositions[reference.definitionId as string];
+  }
+  check(inReaction && Object.keys(reference).every(key => key === 'binding' || key === 'definitionId'),
+    'binding comparison requires a reaction and a single binding key');
+  validateName(reference.binding);
+  if (reference.definitionId !== undefined) {
+    ref(catalog.compositions, reference.definitionId);
+    ref(catalog.compositions[reference.definitionId as string].parameters ?? {}, reference.binding);
+  }
+}
+function stateRule(rule: Data, catalog: DefinitionCatalog, inReaction: boolean): void {
+  const address = object(rule.state);
+  check(Object.keys(address).length === 2, 'invalid state address');
+  validateStateKey(address.key);
+  const definition = address.owner === 'world' ? undefined : contextualRule(address.owner, catalog, inReaction);
+  if (rule.type === 'incrementState') number(rule.delta);
+  else validateStateValue(rule.value);
+  if (definition) {
+    const field = requireStateField(definition.state, address.key, definition.id);
+    validateStateOperation(rule as unknown as StateOperation | StateCondition, field);
+  }
+}
 function conditionRule(raw: unknown, catalog: DefinitionCatalog, inReaction = false): void {
   if (typeof raw === 'string') { member(raw, ['actorAlive', 'targetAlive', 'adjacent', 'targetAttackable']); return; }
   const c = object(raw);
   if (c.message !== undefined) text(c.message);
   switch (c.type) {
-    case 'compare': valueRule(c.left, catalog, true); member(c.operator, ['gte', 'lte']); valueRule(c.right, catalog, true); return;
+    case 'compare': valueRule(c.left, catalog, true); member(c.operator, ['eq', 'gte', 'lte']); valueRule(c.right, catalog, true); return;
+    case 'stateEquals': stateRule(c, catalog, inReaction); return;
     case 'missionStatus': for (const status of list(c.statuses)) member(status, statuses); return;
     case 'sameInstance':
       if (c.negate !== undefined) boolean(c.negate);
-      for (const endpoint of [c.left, c.right]) {
-        if (typeof endpoint === 'string') member(endpoint, participants);
-        else {
-          const ref = object(endpoint);
-          if (Object.hasOwn(ref, 'compositionOf')) {
-            ownerRef(ref);
-            continue;
-          }
-          check(inReaction && Object.keys(ref).length === 1, 'binding comparison requires a reaction and a single binding key');
-          validateName(ref.binding);
-        }
-      }
+      contextualRule(c.left, catalog, inReaction);
+      contextualRule(c.right, catalog, inReaction);
+      return;
+    case 'instanceExists':
+      if (c.negate !== undefined) boolean(c.negate);
+      contextualRule(c.instance, catalog, inReaction);
       return;
     case 'alive': member(c.entity, participants); return;
     case 'noActiveMission': return;
     default: throw new Error(`Invalid definitions: unknown condition ${String(c.type)}`);
   }
 }
-function operationRule(raw: unknown, catalog: DefinitionCatalog): void {
+function operationRule(raw: unknown, catalog: DefinitionCatalog, inReaction = false): void {
   const op = object(raw);
   switch (op.type) {
     case 'instantiateComposition': instantiateRule(op, catalog); return;
+    case 'setState': case 'incrementState': stateRule(op, catalog, inReaction); return;
     case 'transfer': {
       if (op.message !== undefined) text(op.message);
       const legs = list(op.legs);
@@ -221,8 +270,17 @@ export function validateOffer(raw: unknown, catalog: DefinitionCatalog, concrete
   if (concrete) text(offer.opponentId);
   else ref(catalog.factions, offer.opponent);
 }
+function validateReactionState(rule: ReactionDefinition, relation: RelationDefinition, creator?: CompositionDefinition): void {
+  for (const item of [...rule.when, ...rule.operations]) {
+    if (typeof item === 'string' || (item.type !== 'stateEquals' && item.type !== 'setState' && item.type !== 'incrementState')) continue;
+    const { owner, key } = item.state;
+    const definition = owner === 'relation' ? relation
+      : typeof owner === 'object' && 'compositionOf' in owner && owner.compositionOf === 'relation' ? creator : undefined;
+    if (definition) validateStateOperation(item, requireStateField(definition.state, key, definition.id));
+  }
+}
 function validateComposition(definition: CompositionDefinition, catalog: DefinitionCatalog): void {
-  for (const key of Object.keys(definition)) check(['id', 'characters', 'factions', 'relations', 'parameters', 'roles'].includes(key), `unknown composition field: ${key}`);
+  for (const key of Object.keys(definition)) check(['id', 'characters', 'factions', 'relations', 'parameters', 'roles', 'state'].includes(key), `unknown composition field: ${key}`);
   const parameters = object(definition.parameters ?? {});
   const roles = object(definition.roles ?? {});
   const symbols = new Map<string, WorldInstance['kind']>([['self', 'composition']]);
@@ -268,13 +326,20 @@ function validateComposition(definition: CompositionDefinition, catalog: Definit
     ref(catalog.relations, item.definitionId); number(item.intensity);
     const relation = catalog.relations[item.definitionId];
     compatible(item.source, relation.sourceKinds); compatible(item.target, relation.targetKinds);
-    for (const ruleId of relation.reactions) validateReactionBindings(catalog.reactions[ruleId], parameters);
+    for (const ruleId of relation.reactions) {
+      const rule = catalog.reactions[ruleId];
+      validateReactionBindings(rule, { definitionId: definition.id, bindings: parameters });
+      validateReactionState(rule, relation, definition);
+    }
   }
   for (const raw of Object.values(roles)) {
     const role = object(raw); if (role.initial !== undefined) compatible(role.initial, [role.kind as string]);
   }
 }
 function validate(catalog: DefinitionCatalog) {
+  for (const definitions of [catalog.characters, catalog.relations, catalog.compositions]) {
+    for (const definition of Object.values(definitions)) if (definition.state !== undefined) validateStateSchema(definition.state);
+  }
   for (const definition of Object.values(catalog.characters)) {
     text(definition.name); number(definition.maxHp); check(definition.maxHp > 0, 'maxHp must be positive');
     check(/^#[0-9a-f]{6}$/i.test(definition.color), 'color must be #RRGGBB');
@@ -318,12 +383,15 @@ function validate(catalog: DefinitionCatalog) {
     for (const op of list(definition.operations)) {
       check(object(op).type !== 'transfer', 'transfer requires a command outcome');
       check(object(op).type !== 'instantiateComposition', 'instantiateComposition requires a command outcome');
-      operationRule(op, catalog);
+      operationRule(op, catalog, true);
     }
   }
   for (const definition of Object.values(catalog.missions)) {
     text(definition.name); member(definition.initialStatus, ['active']);
     for (const id of list(definition.reactions)) ref(catalog.events, id);
+  }
+  for (const relation of Object.values(catalog.relations)) {
+    for (const ruleId of relation.reactions) validateReactionState(catalog.reactions[ruleId], relation);
   }
   for (const definition of Object.values(catalog.compositions)) validateComposition(definition, catalog);
 }

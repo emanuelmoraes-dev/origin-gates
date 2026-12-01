@@ -30,8 +30,12 @@ export type { CompositionDefinition, CompositionOffer, CompositionReference, Com
 export type { NarrativeReference, ReferenceInput, ResolutionContext, ResolutionErrorCode } from './references.js';
 export { parseReference, ReferenceResolutionError } from './references.js';
 export type { RoleAssignment } from './compositions.js';
-export { compileDefinitions, createAuthoringModule } from './authoring.js';
-export type { AuthoredCondition, AuthoredDefinition, AuthoredOperation, AuthoredSymbol, AuthoringName, CompositionAuthor, DefinitionLink } from './authoring.js';
+export type { ContextualReference, MatchingCompositionRef } from './contextual.js';
+export type { StateSchema, StateField, StateValue, StateSnapshot, StateAddress } from './narrative-state.js';
+export { compileDefinitions, createAuthoringModule, parameter, matchingComposition, instantiate, chooseFrom, compositionConfig } from './authoring.js';
+export type { AuthoredCondition, AuthoredDefinition, AuthoredOperation, AuthoredParameter, AuthoredSymbol, AuthoringModule, AuthoringName, CompositionAuthor, DefinitionLink } from './authoring.js';
+export { actor, target, currentRelation, relationSource, relationTarget, compositionOf, relationIntensity, relationTotal, adjustRelation, defineState, enumeration, stateAt } from './expressions.js';
+export type { InstanceExpression } from './expressions.js';
 
 export interface InstanceHandle { readonly id: string; readonly definitionId: string; readonly kind: WorldInstance['kind'] }
 export interface CompositionHandle extends InstanceHandle {

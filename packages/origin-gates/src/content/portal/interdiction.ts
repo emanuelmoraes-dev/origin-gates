@@ -1,13 +1,14 @@
 import { createAuthoringModule } from '@origin-gates/narrative-engine';
-import { layOutBank } from './bank';
+import { bankParameters, layOutBank } from './bank';
 import { adjacentLiving, problemResolved } from './passage';
 
 const author = createAuthoringModule('portal/interdiction');
+export const interdictionParameters = bankParameters();
 
-export const interdiction = author.composition({ id: 'portalInterdiction' }, scope => {
-  const beast = author.character({ id: 'portalThreat' }, {
+export const interdiction = author.composition({ id: 'portalInterdiction' }, (scope, local) => {
+  const beast = local.character({ id: 'portalThreat' }, own => ({
     name: 'Fera', maxHp: 20, color: '#c58768',
-    interactions: [author.event({ id: 'portalClear' }, {
+    interactions: [own.event({ id: 'portalClear' }, {
       conditions: [...adjacentLiving, 'targetAttackable'],
       emits: [{ type: 'characterDied', on: 'targetDeath' }, { type: problemResolved, on: 'targetDeath' }],
       outcomes: [{
@@ -16,6 +17,6 @@ export const interdiction = author.composition({ id: 'portalInterdiction' }, sco
         feedback: { color: '#ef5350', durationMs: 500, message: 'A fera foi atingida.' },
       }],
     })],
-  });
-  layOutBank(scope, beast);
+  }));
+  layOutBank(scope, interdictionParameters, beast);
 });

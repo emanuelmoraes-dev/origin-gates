@@ -1,6 +1,6 @@
 # Origin Gates — consumidor da engine
 
-Este workspace contém conteúdo, adaptação e apresentação do jogo. Sua dependência `@origin-gates/narrative-engine: 0.8.0` é resolvida pelo npm workspace e consumida pelo export público compilado.
+Este workspace contém conteúdo, adaptação e apresentação do jogo. Sua dependência `@origin-gates/narrative-engine: 0.9.0` é resolvida pelo npm workspace e consumida pelo export público compilado.
 
 Na raiz, `npm run dev` mantém a compilação da engine e o Vite ativos. `npm run build --workspace=@origin-gates/game` e `npm test --workspace=@origin-gates/game` também constroem a dependência primeiro.
 
@@ -27,7 +27,7 @@ Em `src/data/salinas.json` ficam as regras e a definição do acordo. A montagem
 
 Em `src/data/portal.json` ficam os acordos, as relações de bloqueio, os eventos de resolução e a condição de travessia. A variação em `scenarios.json` escolhe as composições de problema e os materiais iniciais.
 
-A prova de autoria TypeScript em `src/content/portal/` é exercitada nos testes de equivalência. O jogo carrega `portal.json` e `scenarios.json`. [EXP-A01](../../docs/EXP-A01.md).
+A prova TypeScript em `src/content/portal/` usa estados de composição e é exercitada nos testes de equivalência. O jogo carrega `portal.json` e `scenarios.json`. [EXP-A02](../../docs/EXP-A02.md).
 
 ## Diagnósticos
 

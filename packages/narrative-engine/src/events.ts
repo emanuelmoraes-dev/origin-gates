@@ -1,13 +1,13 @@
 import { createCharacterInstance } from './instances.js';
 import { instantiateForEvent } from './composition-events.js';
 import type { CompositionOwnerRef, InstantiateCompositionOperation } from './composition-types.js';
+import type { ContextualReference, ParticipantRef } from './contextual.js';
+import { changeState, evaluateState, type StateAddress, type StateCondition, type StateOperation } from './narrative-state.js';
 import { transferResources, type TransferOperation } from './resources.js';
-import { addRelationDelta, compositionOwner, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
+import { addRelationDelta, compositionOwner, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, matchingCompositions, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 
 type BasicCondition = 'actorAlive' | 'targetAlive' | 'adjacent' | 'targetAttackable';
-type ParticipantRef = 'actor' | 'target' | 'relation.source' | 'relation.target';
-type IdentityRef = ParticipantRef | CompositionOwnerRef | { readonly binding: string };
 interface DirectedRelation { definitionId: string; from: ParticipantRef; to: ParticipantRef }
 type Value = number | { source: 'attribute'; key: string } | { source: 'relation'; faction: 'faction' | 'opponent' } | { source: 'missionTargetHp' }
   | { source: 'relationIntensity' } | { source: 'distance'; from: ParticipantRef; to: ParticipantRef }
@@ -18,14 +18,17 @@ export interface Fact { readonly type: string; readonly actorId: string; readonl
 export interface ReactionContext { world: GameState; fact: Fact; relationId: string }
 export interface ReactionDefinition { id: string; on: string; when: readonly Condition[]; operations: readonly Operation[] }
 export type Condition = BasicCondition
-  | { type: 'compare'; left: ComparisonValue; operator: 'gte' | 'lte'; right: ComparisonValue; message?: string }
+  | StateCondition
+  | { type: 'compare'; left: ComparisonValue; operator: 'eq' | 'gte' | 'lte'; right: ComparisonValue; message?: string }
   | { type: 'missionStatus'; statuses: MissionStatus[]; message?: string }
-  | { type: 'sameInstance'; left: IdentityRef; right: IdentityRef; negate?: boolean; message?: string }
+  | { type: 'sameInstance'; left: ContextualReference; right: ContextualReference; negate?: boolean; message?: string }
+  | { type: 'instanceExists'; instance: ContextualReference; negate?: boolean; message?: string }
   | { type: 'alive'; entity: ParticipantRef; message?: string }
   | { type: 'noActiveMission'; message?: string };
 export type Operation =
   | InstantiateCompositionOperation
   | TransferOperation
+  | StateOperation
   | { type: 'damage'; amount: Value }
   | { type: 'relation'; faction: 'faction' | 'opponent'; amount: number }
   | { type: 'attributeReward'; key: string; value: Value; bands: { min: number; max: number; amount: number }[]; max: number }
@@ -47,7 +50,7 @@ export interface EventDefinition {
   }[];
 }
 export type EventResult =
-  | { executed: false; reason: BasicCondition | 'compare' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner'; message?: string }
+  | { executed: false; reason: BasicCondition | 'compare' | 'stateEquals' | 'instanceExists' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner'; message?: string }
   | { executed: true; eventId: string; outcomeId: string; damage: number; targetHp: number; killed: boolean; feedback: Feedback; facts: readonly Fact[] };
 
 type Refusal = Extract<EventResult, { executed: false }>;
@@ -92,18 +95,39 @@ function character(ref: ParticipantRef, actor: EntityState, target: EntityState,
   if (entity.kind !== 'character') throw new Error(`Invalid character reference: ${entity.id}`);
   return entity;
 }
-function comparisonId(ref: IdentityRef, actor: EntityState, target: EntityState, world: GameState | undefined, reaction?: ReactionContext): string | undefined {
-  if (typeof ref === 'string') return participant(ref, actor, target, reaction).id;
-  if ('compositionOf' in ref) {
-    if (!world) throw new Error('Composition ownership requires world context');
-    return compositionOwner(world, ref.compositionOf === 'actor' ? actor : target)?.id;
-  }
+function reactionRelation(reaction?: ReactionContext) {
   const ctx = requireReaction(reaction);
-  const owner = compositionOwner(ctx.world, resolve(ctx.world, ctx.relationId, 'relation'));
+  return resolve(ctx.world, ctx.relationId, 'relation');
+}
+function contextualInstance(ref: ContextualReference, actor: EntityState, target: EntityState, world: GameState | undefined, reaction?: ReactionContext): WorldInstance | undefined {
+  if (ref === 'relation') return reactionRelation(reaction);
+  if (typeof ref === 'string') return participant(ref, actor, target, reaction);
+  if (!world) throw new Error('Contextual reference requires world context');
+  if ('matchingComposition' in ref) {
+    const bindings = Object.fromEntries(Object.entries(ref.bindings).map(([key, value]) => [key, participant(value, actor, target).id]));
+    const matches = matchingCompositions(world, ref.matchingComposition, bindings);
+    if (matches.length > 1) throw new Error(`Ambiguous composition match: ${ref.matchingComposition}`);
+    return matches[0];
+  }
+  if ('compositionOf' in ref) {
+    const member = ref.compositionOf === 'relation' ? reactionRelation(reaction) : participant(ref.compositionOf, actor, target);
+    const owner = compositionOwner(world, member);
+    if ('definitionId' in ref && ref.definitionId !== undefined && owner?.definitionId !== ref.definitionId) {
+      throw new Error(`Wrong reaction composition: expected ${ref.definitionId}`);
+    }
+    return owner;
+  }
+  const owner = compositionOwner(world, reactionRelation(reaction));
   if (!owner || !Object.hasOwn(owner.bindings, ref.binding)) throw new Error(`Missing reaction binding: ${ref.binding}`);
+  if (ref.definitionId !== undefined && owner.definitionId !== ref.definitionId) {
+    throw new Error(`Wrong reaction composition: expected ${ref.definitionId}`);
+  }
   const id = owner.bindings[ref.binding];
-  if (!Object.hasOwn(ctx.world.instances, id)) throw new Error(`Invalid bound instance: ${id}`);
-  return id;
+  if (!Object.hasOwn(world.instances, id)) throw new Error(`Invalid bound instance: ${id}`);
+  return world.instances[id];
+}
+function stateOwner(address: StateAddress, actor: EntityState, target: EntityState, world: GameState, reaction?: ReactionContext) {
+  return address.owner === 'world' ? 'world' : contextualInstance(address.owner, actor, target, world, reaction);
 }
 function directed(selector: DirectedRelation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext) {
   const world = context?.world ?? reaction?.world;
@@ -145,7 +169,7 @@ function readComparison(value: ComparisonValue, actor: EntityState, target: Enti
   if (typeof value === 'number' || value.source !== 'relationTotal') return read(value, actor, target, context, reaction);
   const world = context?.world ?? reaction?.world;
   if (!world) throw new Error('Relation totals require world context');
-  const id = comparisonId(value.participant, actor, target, world, reaction);
+  const id = contextualInstance(value.participant, actor, target, world, reaction)?.id;
   if (id === undefined) return undefined;
   const endpoint = value.endpoint === 'source' ? 'sourceId' : 'targetId';
   return world.relationInstances.reduce((sum, relation) =>
@@ -168,16 +192,28 @@ export function evaluateCondition(condition: Condition, actor: EntityState, targ
     const right = readComparison(condition.right, actor, target, context, reaction);
     note(scope, { category: 'condition', status: 'evaluated', data: { left, right, operator: condition.operator } });
     if (left === undefined || right === undefined) return false;
+    if (condition.operator === 'eq') return left === right;
     return condition.operator === 'gte' ? left >= right : left <= right;
   }
   if (condition.type === 'sameInstance') {
     const world = context?.world ?? reaction?.world;
-    const left = comparisonId(condition.left, actor, target, world, reaction);
-    const right = comparisonId(condition.right, actor, target, world, reaction);
+    const left = contextualInstance(condition.left, actor, target, world, reaction)?.id;
+    const right = contextualInstance(condition.right, actor, target, world, reaction)?.id;
     const instanceIds = [left, right].filter(id => id !== undefined);
     note(scope, { category: 'condition', status: 'evaluated', instanceIds, data: { left, right, ...(condition.negate === undefined ? {} : { negate: condition.negate }) } });
     if (left === undefined || right === undefined) return false;
     return condition.negate ? left !== right : left === right;
+  }
+  if (condition.type === 'instanceExists') {
+    const instance = contextualInstance(condition.instance, actor, target, context?.world ?? reaction?.world, reaction);
+    note(scope, { category: 'condition', status: 'evaluated', instanceIds: instance ? [instance.id] : [], data: { found: instance?.id } });
+    return condition.negate ? instance === undefined : instance !== undefined;
+  }
+  if (condition.type === 'stateEquals') {
+    const world = context?.world ?? reaction?.world;
+    if (!world) throw new Error('Narrative state requires world context');
+    const owner = stateOwner(condition.state, actor, target, world, reaction);
+    return owner !== undefined && evaluateState(world, owner, condition, scope);
   }
   if (condition.type === 'alive') {
     const entity = character(condition.entity, actor, target, reaction);
@@ -191,6 +227,14 @@ export function evaluateCondition(condition: Condition, actor: EntityState, targ
   return !pendingMission(ctx.world, actor.id, ctx.contractorId);
 }
 function apply(operation: Operation, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext, scope?: AuditScope, sampleUnit?: EventSample) {
+  if (operation.type === 'setState' || operation.type === 'incrementState') {
+    const world = context?.world ?? reaction?.world;
+    if (!world) throw new Error('Narrative state requires world context');
+    const owner = stateOwner(operation.state, actor, target, world, reaction);
+    if (owner === undefined) throw new Error(`Missing owner for narrative state property "${operation.state.key}"`);
+    changeState(world, owner, operation, scope);
+    return;
+  }
   if (operation.type === 'instantiateComposition') {
     if (!context || reaction || !sampleUnit) throw new Error('instantiateComposition requires a command with world context');
     return instantiateForEvent(context.world, operation, actor, target, sampleUnit, scope);

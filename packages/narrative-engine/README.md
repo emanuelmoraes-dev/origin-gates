@@ -1,4 +1,4 @@
-# @origin-gates/narrative-engine — 0.8.0
+# @origin-gates/narrative-engine — 0.9.0
 
 Engine narrativa TypeScript/ESM com espaço 2D, definições declarativas, composições, comandos, fatos, reações, consultas e diagnósticos. Sem dependências de runtime. Requer Node.js 22.12+ no ambiente verificado.
 
@@ -29,4 +29,4 @@ npm run test:consumer
 
 O build usa somente TypeScript e gera ESM/declarations. As unidades internas podem importar serviços privados dentro deste pacote; provas e exemplos consomem o nome público. Não há configuração Vite ou import de conteúdo/renderer do jogo. Vitest continua sendo a ferramenta de testes existente.
 
-`createAuthoringModule` e `compileDefinitions` produzem os lotes aceitos pelo registro canônico a partir de declarações TypeScript. Consumidores também podem registrar dados diretamente. [Contrato 0.8.0](docs/ENGINE_CONTRACT.md#autoria-typescript-declarativa--080) · [Exemplos de composição](examples/compositions.ts).
+`createAuthoringModule` e `compileDefinitions` convertem autoria TypeScript em dados canônicos. `defineState`, `stateAt` e `parameter` oferecem esquemas, condições, operações e bindings tipados. Consumidores também podem registrar dados diretamente. [Contrato 0.9.0](docs/ENGINE_CONTRACT.md#estado-narrativo-e-referências-autorais--090) · [Exemplos de composição](examples/compositions.ts).
