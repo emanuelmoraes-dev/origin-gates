@@ -1,4 +1,6 @@
-# Origin Gates — 0.7.0 candidata
+# Origin Gates — Narrative Engine 0.8.0 candidata
+
+**EXP-A01 · Autoria narrativa em TypeScript.** A engine oferece autoria opcional com referências diretas, definições inline e símbolos locais. A prova reorganiza o Portal das Duas Margens por responsabilidade e mantém o JSON como fonte do jogo. [Relatório e roteiro de leitura](docs/EXP-A01.md).
 
 **EXP-003 · O Portal das Duas Margens.** Em **06 — Portal das Duas Margens**, resolver as duas situações abre a passagem. Nara oferece um acordo por margem, com autoria e pagamento independentes. [Relatório e percursos de jogo](docs/EXP-003.md).
 
@@ -62,7 +64,7 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 
 ## Conteúdo, API e diagnósticos
 
-- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#procedência-e-compromissos-independentes--070).
+- [Contrato técnico da engine](packages/narrative-engine/docs/ENGINE_CONTRACT.md#autoria-typescript-declarativa--080).
 - [Exemplo completo de consumidor](scripts/consumer/index.ts), compilado e executado pela prova do tarball.
 - [Exemplo de composições](packages/narrative-engine/examples/compositions.ts).
 - [Cenários](packages/origin-gates/src/data/scenarios.json): jogador, missões habilitadas e instanciações das composições.
@@ -70,6 +72,7 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 - [Regras do Cais da Estiva](packages/origin-gates/src/data/quay.json).
 - [Ofertas, acordo, reconhecimento e pagamento nas Salinas](packages/origin-gates/src/data/salinas.json).
 - [Bloqueios, acordos e travessia no Portal das Duas Margens](packages/origin-gates/src/data/portal.json).
+- [Prova de autoria TypeScript do Portal](packages/origin-gates/src/content/portal/index.ts), carregada pelos testes de equivalência.
 - [Adaptador](packages/origin-gates/src/content/originGates.ts): organiza os JSONs, registra definições, cria o mundo e chama `instantiateComposition`.
 - [Renderer](packages/origin-gates/src/render/OriginScene.ts): usa consultas narrativas destacadas e IDs para os elementos visuais.
 - [Painel](packages/origin-gates/src/dev/AuditPanel.ts): usa somente auditoria, inspeção e exportação públicas. Continua exclusivo de desenvolvimento; a coleta permanece desligada em produção.
@@ -82,9 +85,9 @@ A reorganização preserva os 302 testes anteriores. As unidades que antes usava
 
 | Local | Testes atuais |
 |---|---:|
-| Engine, incluindo descoberta, procedência e totais relacionais | 320 |
-| Jogo, incluindo os seis cenários de produção | 51 |
+| Engine, incluindo integridade da camada de autoria | 327 |
+| Jogo, incluindo equivalência dos formatos no Portal | 58 |
 | Fronteira arquitetural na raiz | 10 |
-| Total | 381 |
+| Total | 395 |
 
 A equivalência dos três primeiros cenários compara identidades correspondentes, vínculos e propriedades. No cais, nas Salinas e no portal, os testes repetem o mesmo percurso com a auditoria ligada e desligada e comparam o estado final. A partida vive em memória e reinicia ao trocar de cenário.

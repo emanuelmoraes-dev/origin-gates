@@ -24,7 +24,7 @@ try {
   run([npm, 'install', '--offline', '--ignore-scripts', '--no-audit', '--no-fund'], consumer);
   run([tsc, '-p', 'tsconfig.json'], consumer);
   run([resolve(consumer, 'out/index.js')], consumer);
-  console.log(`Independent packed consumer passed: ${packed.filename}; ESM, declarations, compositions, interaction, queries and blocked deep imports.`);
+  console.log(`Independent packed consumer passed: ${packed.filename}; ESM, declarations, compositions, interaction, queries, TypeScript authorship and blocked deep imports.`);
 } catch (error) {
   if (error.stdout) process.stderr.write(error.stdout);
   if (error.stderr) process.stderr.write(error.stderr);

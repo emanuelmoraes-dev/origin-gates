@@ -804,3 +804,36 @@ Uma comparação numérica pode somar as intensidades das relações de um tipo 
 `endpoint` seleciona a origem (`source`) ou o destino (`target`) da relação. `participant` seleciona o personagem `actor` ou `target`, ou sua composição por `compositionOf`. O registro valida que a definição autoriza essa categoria na ponta escolhida. Com um participante válido e sem relações, o total é zero. Sem composição criadora quando essa referência é solicitada, a comparação é falsa. O valor é calculado na hora a partir do registro relacional, inclusive em prévias por `when`; uma prévia continua sem RNG, inscrições ou auditoria.
 
 O EXP-003 usa uma relação por problema para registrar o bloqueio. O acordo é uma composição criada na aceitação com bindings para responsável, executor, posto e problema. Sua relação de estado tem a chave única posto → executor. O posto dá ao comando um endereço preciso para assinatura e pagamento. O fato de resolução informa quem resolveu e qual personagem da composição foi afetado. Um recibo após transferência bem-sucedida identifica o executor e o posto, e só baixa a relação correspondente. Nomes de fatos, remuneração, critérios de autoria, estados relacionais e requisitos da passagem pertencem aos dados do jogo. As regras continuam sem emitir fatos em cascata.
+
+## Autoria TypeScript declarativa — 0.8.0
+
+`createAuthoringModule(caminho)` oferece métodos para declarar personagens, eventos, reações, relações e composições. O caminho identifica o escopo de autoria. `compileDefinitions(raízes)` segue as referências diretas e produz um `DefinitionBatch` congelado, no formato aceito por `engine.registerDefinitions`. O registro continua validando o lote inteiro antes de publicar o catálogo. Os dados JSON podem ser registrados antes ou incluídos no mesmo lote.
+
+```ts
+import { compileDefinitions, createAuthoringModule, createEngine } from '@origin-gates/narrative-engine';
+
+const station = createAuthoringModule('station');
+const inspect = station.event('inspect', {
+  conditions: ['adjacent'],
+  outcomes: [{ id: 'ok', weight: 1, operations: [],
+    feedback: { color: '#ffffff', durationMs: 0, message: 'Estação inspecionada.' } }],
+});
+const outpost = station.composition('outpost', scope => {
+  scope.character('keeper', {
+    definition: station.character('keeper', { name: 'Vigia', maxHp: 20, color: '#95bdb8', interactions: [inspect] }),
+    position: { x: 0, y: 0 },
+  });
+});
+const engine = createEngine();
+engine.registerDefinitions(compileDefinitions([outpost]));
+```
+
+Os métodos recebem um nome local ou `{ id: 'identidadePublicada' }`. O nome local gera `caminho/categoria/nome`, como `station/events/inspect`. O ID independe da ordem de declaração, das raízes escolhidas e da quantidade de instâncias. Objetos distintos com o mesmo ID e categoria no grafo produzem erro com os dois escopos. Referências repetidas ao mesmo objeto incluem a definição uma vez. Um vínculo pode ser escrito inline com nome local. O TypeScript controla a visibilidade pelo módulo e pelo escopo léxico. A definição resultante, quando incluída no lote, pode ser inspecionada pelo seu ID.
+
+As posições que aceitam declarações diretas também aceitam IDs textuais. Isso inclui associações `interactions`, inscrições de `reactions`, definições dos membros de composição, `relationTotal` e `directedRelation` dentro de comparações, `adjustRelation` e `instantiateComposition`, inclusive o tipo de relação de `choose`. Um ID escrito como string é uma referência ao catálogo e precisa estar disponível no registro. O coletor segue somente referências diretas a declarações. Em `relation(nome, self => ({ ... }))`, `self` referencia a definição da própria relação, inclusive a partir de suas reações inline.
+
+O callback de `composition` é uma receita síncrona. `scope.character` e `scope.parameter` retornam símbolos autorais com categoria e identidade local àquela receita. `scope.self` designa a futura composição. `scope.relation` aceita esses símbolos nas pontas e aceita referências canônicas explícitas, inclusive `root#player` e `alias#chave`. Usar diretamente um símbolo de outra receita gera erro, mesmo quando as chaves são iguais. O lote recebe chaves ou referências `{ parameter }`. A preparação da montagem resolve as pontas concretas e valida suas categorias, papéis e bindings conforme os contratos anteriores.
+
+O caminho de autoria, o símbolo local, o ID de definição e o ID concreto têm durações próprias. O caminho organiza a fonte e ajuda a gerar e diagnosticar IDs de definição. O símbolo local é interpretado no contexto de uma montagem. A mesma definição pode gerar instâncias independentes com suas próprias chaves, bindings e procedência. `createdByCompositionId` continua registrando a origem estrutural de uma instância.
+
+Receitas executam ao construir a declaração. O coletor entrega apenas dados e o interpretador continua aplicando condições e operações canônicas. Facções, ofertas e missões legadas continuam disponíveis pelo registro de dados. A receita cobre personagens, relações e parâmetros locais. Para papéis, membros de outras categorias ou campos sem referências diretas, use o contrato canônico. Erros de autoria incluem o caminho da declaração quando disponível. O registro e a montagem preservam os diagnósticos canônicos, sem mapa de origem para arquivos TypeScript.

@@ -30,6 +30,8 @@ export type { CompositionDefinition, CompositionOffer, CompositionReference, Com
 export type { NarrativeReference, ReferenceInput, ResolutionContext, ResolutionErrorCode } from './references.js';
 export { parseReference, ReferenceResolutionError } from './references.js';
 export type { RoleAssignment } from './compositions.js';
+export { compileDefinitions, createAuthoringModule } from './authoring.js';
+export type { AuthoredCondition, AuthoredDefinition, AuthoredOperation, AuthoredSymbol, AuthoringName, CompositionAuthor, DefinitionLink } from './authoring.js';
 
 export interface InstanceHandle { readonly id: string; readonly definitionId: string; readonly kind: WorldInstance['kind'] }
 export interface CompositionHandle extends InstanceHandle {

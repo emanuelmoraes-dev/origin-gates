@@ -1,4 +1,4 @@
-import { createEngine, type CharacterView } from '@origin-gates/narrative-engine';
+import { compileDefinitions, createAuthoringModule, createEngine, type CharacterView } from '@origin-gates/narrative-engine';
 
 function assert(value: unknown, message: string): asserts value { if (!value) throw new Error(message); }
 const engine = createEngine();
@@ -35,6 +35,29 @@ assert(world.query.candidates(world.player.id, { relation: 'attends', alive: tru
 assert(world.command({ actorId: world.player.id, targetId: guard.id, eventId: 'book' }).executed, 'Public composition operation failed');
 const visits = world.query.compositions({ definitionId: 'visit', bindings: { contact: guard.id } });
 assert(visits.length === 1 && Object.isFrozen(visits[0].bindings), 'Concrete binding was not captured');
+
+const author = createAuthoringModule('consumer/workshop');
+const workshop = author.composition('workshop', scope => {
+  const inspection = author.event('inspect', {
+    conditions: ['adjacent'],
+    outcomes: [{ id: 'inspected', weight: 1, operations: [], feedback: { color: '#ffffff', durationMs: 0, message: 'Oficina' } }],
+  });
+  scope.character('host', {
+    position: { x: 0, y: 0 },
+    definition: author.character('host', { name: 'Anfitrião', maxHp: 10, color: '#aaaaaa', interactions: [inspection] }),
+  });
+});
+const authored = compileDefinitions([workshop]);
+const traveler = { id: 'traveler', name: 'Viajante', maxHp: 20, color: '#ffff00' };
+const authoredEngine = createEngine();
+authoredEngine.registerDefinitions({ ...authored, characters: [traveler, ...(authored.characters ?? [])] });
+const authoredWorld = authoredEngine.createWorld({
+  map: [['land', 'land']], player: { definitionId: traveler.id, position: { x: 0, y: 0 } },
+});
+const host = authoredWorld.instantiateComposition({ definitionId: workshop.id, origin: { x: 1, y: 0 } }).resolve('host');
+const greeting = authoredWorld.interact({ actorId: authoredWorld.player.id, targetId: host.id, random: () => 0 });
+assert(greeting.executed && greeting.eventId === 'consumer/workshop/events/inspect', 'Packed TypeScript authorship failed');
+
 // This uncalled function verifies readonly declarations against the packed d.ts.
 function readonlyContract(view: CharacterView) {
   // @ts-expect-error A consumer cannot mutate a query result.
