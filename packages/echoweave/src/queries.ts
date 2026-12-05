@@ -3,14 +3,14 @@ import { discoverCandidates } from './composition-events.js';
 import type { CandidateFilter } from './composition-types.js';
 import type { CompositionState } from './state.js';
 import { findInteraction } from './interactions.js';
-import { isAdjacent, isPendingMission, matchingCompositions, resolve, type EntityState, type FactionState, type GameState, type Identity, type MissionOffer, type MissionState, type RelationState } from './state.js';
+import { isAdjacent, isPendingMission, matchingCompositions, resolve, type EntityState, type FactionState, type GameState, type Identity, type MissionOffer, type MissionState, type Position, type RelationState } from './state.js';
 import type { StateSnapshot } from './narrative-state.js';
 
 export type ReadonlyData<T> = T extends object ? { readonly [K in keyof T]: ReadonlyData<T[K]> } : T;
 export interface CharacterView extends Identity {
   readonly kind: 'character'; readonly name: string; readonly label?: string;
   readonly color: string; readonly maxHp: number; readonly hp: number; readonly alive: boolean;
-  readonly position: Readonly<{ x: number; y: number }>;
+  readonly position: Readonly<Position>;
   readonly attributes: Readonly<Record<string, number>>;
   readonly resources: Readonly<Record<string, number>>;
   readonly references: Readonly<Record<string, string>>;

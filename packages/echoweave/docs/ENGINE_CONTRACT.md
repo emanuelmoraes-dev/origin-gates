@@ -896,3 +896,30 @@ O [README](../README.md) apresenta a engine e o consumo pelo tarball local. O [Q
 - Investigar observadores de estado, valores derivados reativos e emissão de fatos a partir de transições.
 - Avaliar relações vinculadas a papéis independentemente de seus ocupantes e comportamentos atribuídos por papéis.
 - Retomar a unificação das definições de ataque e a travessia física com continuidade entre regiões ou dimensões em experimentos próprios.
+
+## Espaços nomeados e travessia — 0.10.0
+
+### Mapa e identidade
+
+`WorldConfig.map` fornece o mapa padrão. `WorldConfig.spaces` aceita mapas retangulares adicionais por nome. A criação valida os tiles e congela cópias dos mapas. Em `Position`, `space` é opcional. Sua ausência identifica o mapa padrão. `world.map` e `world.mapFor()` sempre retornam esse mapa, e `world.mapFor(name)` consulta um mapa adicional. Um nome desconhecido é erro de configuração.
+
+Mapas são espaços de coordenadas dentro do mesmo `NarrativeWorld`. Personagens, relações, composições, estado narrativo e auditoria compartilham um registro de partida. `query.characters()` consulta todo o registro de personagens e inclui `position.space` nas posições nomeadas. A interface escolhe o espaço que apresenta. `world.move` usa o espaço atual do agente, e a ocupação só considera personagens vivos nesse espaço. `adjacent` e `query.adjacent` exigem o mesmo espaço. O valor `source: 'distance'` usa distância Manhattan local. Uma comparação com distância entre espaços retorna falso, e uma operação que exige esse valor como quantidade sinaliza erro antes de escrever.
+
+`createCharacter` valida o nome de espaço das posições fornecidas, inclusive um spawn de oferta. A validação histórica de terra e sobreposição na montagem de composições usa o mapa de `origin.space`. Offsets locais e spawns relativos herdam esse nome. Eles declaram apenas as coordenadas `x` e `y`.
+
+### Operação e admissão
+
+```json
+{
+  "type": "relocate",
+  "entity": "actor",
+  "to": { "x": 0, "y": 0, "space": "island" },
+  "message": "O desembarque está bloqueado."
+}
+```
+
+`relocate` aceita `actor` ou `target` e um destino absoluto. Omitir `space` aponta para o mapa padrão. A operação é exclusiva de outcomes de comando e única no outcome. Assim, uma recusa preserva a posição e impede a emissão declarada pelo evento. Depois do sorteio, a engine revalida `when` e `conditions` antes de aplicar a mudança. O personagem deve estar vivo e o destino deve ser um tile de terra livre, diferente da posição atual. Água, limites, ocupação viva ou destino igual retornam `destinationUnavailable` com a mensagem opcional. Referências a espaços desconhecidos produzem erro de configuração.
+
+Uma travessia aplicada escreve `position` com antes e depois no trace. O destino vem da operação, e o fato declarado em `emits` preserva os IDs concretos do ator e do alvo da interação de origem. As reações leem o estado após o deslocamento. Elas usam as inscrições e a deduplicação já documentadas. O contrato de associações é o mesmo das demais ações. `world.interact` seleciona um evento oferecido pelo alvo e `world.command` solicita o evento explícito sob suas condições.
+
+O consumidor define o grafo de passagens e a montagem única das localidades narrativas. A capacidade desta versão cobre mapas registrados em uma partida em memória. Destinos por referência, materialização sob demanda, travessia entre registros e continuidade em disco são extensões possíveis. [Exemplo público](../examples/named-spaces.ts) · [Guia de viagem](ENGINE_GUIDE.md#viajar-dentro-de-uma-partida).

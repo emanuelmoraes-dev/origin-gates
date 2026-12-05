@@ -41,6 +41,14 @@ O mapa é retangular, indexado por linha (`y`) e coluna (`x`), com tiles `land` 
 
 `engine.registerDefinitions` valida o lote completo com referências cruzadas e publica um catálogo congelado. `engine.createWorld` usa o catálogo atual e cria sua própria partida. `world.registerDefinitions` permite adicionar definições àquele mundo entre execuções. `scenarioId` é metadado diagnóstico. As missões legadas cadastradas podem ser restringidas por `missions` no pedido de criação.
 
+### Viajar dentro de uma partida
+
+Forneça o mapa padrão em `map` e os mapas adicionais em `spaces`, por exemplo `spaces: { island: [['land', 'land']] }`. Uma posição `{ x: 0, y: 0, space: 'island' }` pertence à ilha. Omitir `space` usa o mapa padrão. Ao desenhar o personagem ativo, leia `world.mapFor(character.position.space)` e filtre `world.query.characters()` pelo mesmo `space`. Passos, colisões, adjacência e distâncias em tiles são locais ao mapa. Os membros e spawns de uma composição herdam o espaço de `origin`.
+
+Para uma travessia, ofereça um evento cuja única operação seja `{ type: 'relocate', entity: 'actor', to: { x: 0, y: 0, space: 'island' } }`. Declare `adjacent` e outras condições de acesso conforme o conteúdo. O destino precisa ser terra livre em um mapa registrado. A operação muda a posição do mesmo personagem. Um retorno usa outra operação com seu próprio destino. Os objetos locais e os recursos carregados conservam seu estado ao longo das viagens.
+
+Na raiz do monorepo, rode `npm run build:engine` e `node --experimental-strip-types packages/echoweave/examples/named-spaces.ts`. A saída registra `island | tiles 3 | cordas 1` seguida de `default | tiles 2 | cordas 1`. [Exemplo executável](../examples/named-spaces.ts) · [Garantias da travessia](ENGINE_CONTRACT.md#espaços-nomeados-e-travessia--0100).
+
 ## Eventos e comandos
 
 Use `interactions` para listar eventos que um alvo oferece. `world.interact({ actorId, targetId, random })` percorre as associações em ordem e seleciona o primeiro evento cujo `when` se aplica. Omita `targetId` para usar o primeiro personagem vivo adjacente. A aplicação que tem escolha explícita de alvo pode enviar o ID escolhido.

@@ -4,10 +4,17 @@ import type { CharacterView, NarrativeWorld, WorldMap } from '@echoweave/engine'
 import { quayPanel } from './quay';
 import { saltPassPanel } from './saltPass';
 import { portalPanel } from './portal';
+import { forgottenCityScenario } from '../content/forgotten-city';
+import { forgottenCityPanel, journeyPlace, updateJourneyJournal } from './forgottenCity';
 
 const TILE = 48;
 const MAP_X = 24;
 const MAP_Y = 128;
+const defaultTerrain = { land: 0x54865b, water: 0x326c91 };
+const journeyTerrain: Record<string, typeof defaultTerrain> = {
+  esteiro: { land: 0x487d77, water: 0x274f6c },
+  veu: { land: 0x6e678c, water: 0x303653 },
+};
 const color = (value: string) => Phaser.Display.Color.HexStringToColor(value).color;
 const entityColor = (entity: CharacterView) => entity.references.hostileTo ? 0xef5350 : color(entity.color);
 const scenarioPanels: Partial<Record<string, {
@@ -28,12 +35,18 @@ const scenarioPanels: Partial<Record<string, {
     introduction: 'Nara oferece um acordo em cada posto. O portal abre quando as duas margens estiverem livres.',
     defeated: () => 'Uma ameaça foi eliminada. Confira as margens no painel.',
   },
+  [forgottenCityScenario.id]: {
+    render: forgottenCityPanel,
+    introduction: 'Ina conhece a lenda. A balsa ao norte leva ao esteiro.',
+    defeated: target => `${target.name} foi derrotado.`,
+  },
 };
 
 // Rendering consumes a map; it does not know how the map was produced.
-function drawMap(graphics: Phaser.GameObjects.Graphics, map: WorldMap) {
+function drawMap(graphics: Phaser.GameObjects.Graphics, map: WorldMap, terrain = defaultTerrain) {
+  graphics.clear();
   map.forEach((row, y) => row.forEach((tile, x) => {
-    graphics.fillStyle(tile === 'land' ? 0x54865b : 0x326c91);
+    graphics.fillStyle(terrain[tile]);
     graphics.fillRect(MAP_X + x * TILE, MAP_Y + y * TILE, TILE - 1, TILE - 1);
     if (tile === 'water') {
       graphics.lineStyle(2, 0x86b9ce, 0.3);
@@ -49,6 +62,9 @@ export class OriginScene extends Phaser.Scene {
   private circles = new Map<string, Phaser.GameObjects.Arc>();
   private flashes = new Map<string, Phaser.Time.TimerEvent>();
   private labels = new Map<string, Phaser.GameObjects.Text>();
+  private terrain!: Phaser.GameObjects.Graphics;
+  private drawnMap?: WorldMap;
+  private locality?: Phaser.GameObjects.Text;
   private hud!: Phaser.GameObjects.Graphics;
   private playerLabel!: Phaser.GameObjects.Text;
   private enemyLabel!: Phaser.GameObjects.Text;
@@ -61,7 +77,11 @@ export class OriginScene extends Phaser.Scene {
   init(data: { scenario?: string }) { this.scenarioId = data.scenario ?? this.scenarioId; }
 
   create() {
-    this.world = createWorld(this.scenarioId, { enabled: import.meta.env.DEV });
+    const journey = this.scenarioId === forgottenCityScenario.id;
+    const requestedTide = journey ? new URLSearchParams(location.search).get('exp004') : undefined;
+    const random = requestedTide === 'nevoa' ? () => 0 : requestedTide === 'vazante' ? () => 0.5 : undefined;
+    this.world = createWorld(this.scenarioId, { enabled: import.meta.env.DEV }, random);
+    document.querySelector<HTMLElement>('#journey-journal')!.hidden = !journey;
     if (import.meta.env.DEV) {
       let active = true;
       let dispose: (() => void) | undefined;
@@ -72,9 +92,13 @@ export class OriginScene extends Phaser.Scene {
     this.focused = undefined;
     this.circles.clear();
     this.labels.clear();
-    drawMap(this.add.graphics(), this.world.map);
+    this.terrain = this.add.graphics();
+    this.drawnMap = undefined;
     this.hud = this.add.graphics();
     const style = { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#f0f2ef', lineSpacing: 21 };
+    this.locality = journey
+      ? this.add.text(264, 112, '', { ...style, fontSize: '12px', fontStyle: 'bold' }).setOrigin(0.5, 0)
+      : undefined;
     this.playerLabel = this.add.text(90, 27, '', style);
     this.enemyLabel = this.add.text(348, 27, '', style);
     this.message = this.add.text(24, 625, 'Aproxime-se do guardião para atacar.', { ...style, fontSize: '13px', wordWrap: { width: 480 } });
@@ -89,6 +113,10 @@ export class OriginScene extends Phaser.Scene {
       this.message.setY(649).setStyle({ lineSpacing: 2 });
       this.message.setText(panel.introduction);
       this.socialLabel.setY(692).setStyle({ lineSpacing: 3 });
+      if (journey) {
+        this.message.setLineSpacing(3);
+        this.socialLabel.setY(713).setLineSpacing(4);
+      }
     }
     this.refresh();
 
@@ -165,12 +193,25 @@ export class OriginScene extends Phaser.Scene {
   }
 
   private refresh() {
-    const entities = this.world.query.characters();
+    const player = this.world.query.character(this.world.player.id)!;
+    const space = player.position.space;
+    const map = this.world.mapFor(space);
+    if (map !== this.drawnMap) {
+      drawMap(this.terrain, map, space === undefined ? defaultTerrain : journeyTerrain[space]);
+      this.drawnMap = map;
+      this.focused = undefined;
+    }
+    const entities = this.world.query.characters().filter(entity => entity.position.space === space);
     this.characters = new Map(entities.map(entity => [entity.id, entity]));
-    const player = this.characters.get(this.world.player.id)!;
     const npcs = entities.filter(entity => entity.id !== player.id);
     for (const [entity, circle] of this.circles) {
-      if (!this.characters.has(entity)) { circle.destroy(); this.circles.delete(entity); }
+      if (this.characters.has(entity)) continue;
+      circle.destroy();
+      this.circles.delete(entity);
+      this.labels.get(entity)?.destroy();
+      this.labels.delete(entity);
+      this.flashes.get(entity)?.remove();
+      this.flashes.delete(entity);
     }
     for (const entity of entities) {
       let circle = this.circles.get(entity.id);
@@ -197,6 +238,10 @@ export class OriginScene extends Phaser.Scene {
       if (!visible) return;
       this.hud.fillStyle(0x293439).fillRoundedRect(x, 30, 48, 48, 4);
       this.hud.fillStyle(color(entity.color)).fillCircle(x + 24, 54, 14);
+      if (this.locality && entity.id !== player.id) {
+        label.setText(entity.label ?? entity.name);
+        return;
+      }
       this.hud.fillStyle(0x232d30).fillRect(x + 62, 54, 154, 8);
       this.hud.fillStyle(0x77cf75).fillRect(x + 62, 54, 154 * entity.hp / entity.maxHp, 8);
       label.setText(`${entity.label ?? entity.name}\n${entity.hp} / ${entity.maxHp} HP`);
@@ -209,6 +254,10 @@ export class OriginScene extends Phaser.Scene {
     this.socialLabel.setVisible(this.scenarioId !== 'training');
     const scenarioPanel = scenarioPanels[this.scenarioId];
     if (this.actionLabel && scenarioPanel) {
+      if (this.locality) {
+        this.locality.setText(journeyPlace(player));
+        updateJourneyJournal(player);
+      }
       const { action, status } = scenarioPanel.render(this.world, player, nearby, target);
       this.actionLabel.setText(action);
       this.socialLabel.setText(status);

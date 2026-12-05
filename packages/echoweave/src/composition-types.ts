@@ -4,17 +4,18 @@ import type { StateSchema } from './narrative-state.js';
 
 /** Parameters are captured concrete instance references, not expressions. */
 export type CompositionReference = ReferenceInput | { readonly parameter: string };
+type TileOffset = Pick<Position, 'x' | 'y'>;
 export interface CompositionOffer {
   readonly mission: string; readonly name: string; readonly target: string;
   readonly opponent: CompositionReference;
   /** Local coordinates, including future spawns. */
-  readonly spawn: Position;
+  readonly spawn: TileOffset;
 }
 export interface CompositionDefinition {
   readonly id: string;
   readonly state?: StateSchema;
   readonly characters?: readonly {
-    readonly key: string; readonly definitionId: string; readonly position: Position;
+    readonly key: string; readonly definitionId: string; readonly position: TileOffset;
     readonly label?: string; readonly faction?: CompositionReference;
     readonly resources?: Readonly<Record<string, number>>;
     readonly interactions?: readonly InteractionBinding[];

@@ -1,6 +1,6 @@
 {
   "name": "@echoweave/engine",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "description": "Declarative Narrative Engine",
   "type": "module",
   "engines": { "node": ">=22.12.0" },

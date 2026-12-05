@@ -1,10 +1,10 @@
 import { createCharacterInstance } from './instances.js';
 import { instantiateForEvent } from './composition-events.js';
 import type { CompositionOwnerRef, InstantiateCompositionOperation } from './composition-types.js';
-import type { ContextualReference, ParticipantRef } from './contextual.js';
+import type { CommandParticipant, ContextualReference, ParticipantRef } from './contextual.js';
 import { changeState, evaluateState, type StateAddress, type StateCondition, type StateOperation } from './narrative-state.js';
 import { transferResources, type TransferOperation } from './resources.js';
-import { addRelationDelta, compositionOwner, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, matchingCompositions, pendingMission, registerInstance, requireRelation, resolve, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type WorldInstance } from './state.js';
+import { addRelationDelta, compositionOwner, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, matchingCompositions, pendingMission, registerInstance, relocateCharacter, requireRelation, resolve, tileDistance, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type Position, type WorldInstance } from './state.js';
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 
 type BasicCondition = 'actorAlive' | 'targetAlive' | 'adjacent' | 'targetAttackable';
@@ -29,6 +29,7 @@ export type Operation =
   | InstantiateCompositionOperation
   | TransferOperation
   | StateOperation
+  | { type: 'relocate'; entity: CommandParticipant; to: Position; message?: string }
   | { type: 'damage'; amount: Value }
   | { type: 'relation'; faction: 'faction' | 'opponent'; amount: number }
   | { type: 'attributeReward'; key: string; value: Value; bands: { min: number; max: number; amount: number }[]; max: number }
@@ -50,7 +51,7 @@ export interface EventDefinition {
   }[];
 }
 export type EventResult =
-  | { executed: false; reason: BasicCondition | 'compare' | 'stateEquals' | 'instanceExists' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner'; message?: string }
+  | { executed: false; reason: BasicCondition | 'compare' | 'stateEquals' | 'instanceExists' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner' | 'destinationUnavailable'; message?: string }
   | { executed: true; eventId: string; outcomeId: string; damage: number; targetHp: number; killed: boolean; feedback: Feedback; facts: readonly Fact[] };
 
 type Refusal = Extract<EventResult, { executed: false }>;
@@ -137,7 +138,7 @@ function directed(selector: DirectedRelation, actor: EntityState, target: Entity
   const relation = findRelation(world, selector.definitionId, from, to);
   return { world, from, to, relation };
 }
-function read(value: Value, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext): number {
+function read(value: Value, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext): number | undefined {
   if (typeof value === 'number') return value;
   if (value.source === 'attribute') return actor.attributes[value.key] ?? 0;
   if (value.source === 'directedRelation') {
@@ -153,7 +154,7 @@ function read(value: Value, actor: EntityState, target: EntityState, context?: R
   if (value.source === 'distance') {
     const a = character(value.from, actor, target, reaction).position;
     const b = character(value.to, actor, target, reaction).position;
-    return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+    return tileDistance(a, b);
   }
   const ctx = requireContext(context);
   if (value.source === 'relation') {
@@ -245,6 +246,13 @@ function apply(operation: Operation, actor: EntityState, target: EntityState, co
     }
     return;
   }
+  if (operation.type === 'relocate') {
+    if (!context || reaction) throw new Error('relocate requires a command with world context');
+    if (!relocateCharacter(context.world, character(operation.entity, actor, target), operation.to, scope)) {
+      return { executed: false, reason: 'destinationUnavailable', message: operation.message } as const;
+    }
+    return;
+  }
   if (operation.type === 'adjustRelation') {
     const { world, from, to, relation } = directed(operation, actor, target, context, reaction);
     if (relation) addRelationDelta(world, relation.id, operation.amount, scope);
@@ -260,12 +268,15 @@ function apply(operation: Operation, actor: EntityState, target: EntityState, co
   }
   if (operation.type === 'damage') {
     const before = target.hp;
-    target.hp = Math.max(0, target.hp - Math.max(0, read(operation.amount, actor, target, context, reaction)));
+    const amount = read(operation.amount, actor, target, context, reaction);
+    if (amount === undefined) throw new Error('Damage based on distance requires participants in the same space');
+    target.hp = Math.max(0, target.hp - Math.max(0, amount));
     mutation(scope, target, 'hp', before, target.hp, operation.type);
     return;
   }
   if (operation.type === 'attributeReward') {
     const value = read(operation.value, actor, target, context, reaction);
+    if (value === undefined) throw new Error('Reward based on distance requires participants in the same space');
     const reward = operation.bands.find(band => value >= band.min && value <= band.max)?.amount ?? 0;
     const before = actor.attributes[operation.key];
     actor.attributes[operation.key] = Math.min(operation.max, (actor.attributes[operation.key] ?? 0) + reward);
@@ -362,10 +373,9 @@ export function executeEvent(event: EventDefinition, actor: EntityState, target:
   let roll = sample * total;
   const outcome = event.outcomes.find(candidate => (roll -= candidate.weight) < 0) ?? event.outcomes[event.outcomes.length - 1];
   note(current, { category: 'outcome', status: 'selected', definitionIds: [event.id], data: { sample, total, weights: event.outcomes.map(item => ({ id: item.id, weight: item.weight })), outcomeId: outcome.id } });
-  // Both exclusive operations commit a promise or a material exchange. A
-  // caller-supplied draw may have changed eligibility or settled the claim.
+  // A caller-supplied draw may have changed admission before an exclusive operation.
   const operation = outcome.operations[0];
-  if (operation?.type === 'transfer' || operation?.type === 'instantiateComposition') {
+  if (operation?.type === 'transfer' || operation?.type === 'instantiateComposition' || operation?.type === 'relocate') {
     const refusal = checkAdmission();
     if (refusal) return reject(refusal);
   }

@@ -3,6 +3,7 @@ import type { EventResult, InstanceSnapshot, NarrativeWorld, Position, WorldMap 
 export interface Driver {
   player: { id: string };
   map: WorldMap;
+  mapFor?(space?: string): WorldMap;
   inspect: { list(kind?: InstanceSnapshot['kind']): readonly InstanceSnapshot[]; find(id: string): InstanceSnapshot | undefined };
   move(actorId: string, dx: number, dy: number): boolean;
   interact(request: { actorId: string; targetId: string; random: () => number }): EventResult;
@@ -17,7 +18,13 @@ export const mission = (snapshot: InstanceSnapshot) => snapshot.properties as un
 export function approach(world: Driver, targetId: string): void {
   const start = character(world, world.player.id).position;
   const goal = character(world, targetId).position;
-  const occupied = world.inspect.list('character').filter(s => s.id !== world.player.id && character(world, s.id).hp > 0).map(s => character(world, s.id).position);
+  if (start.space !== goal.space) throw new Error('Target is in another space');
+  const map = world.mapFor?.(start.space) ?? world.map;
+  const occupied = world.inspect.list('character')
+    .filter(s => s.id !== world.player.id)
+    .map(s => character(world, s.id))
+    .filter(c => c.hp > 0 && c.position.space === start.space)
+    .map(c => c.position);
   const queue: { p: Position; path: Position[] }[] = [{ p: start, path: [] }];
   const visited = new Set<string>();
   for (let i = 0; i < queue.length; i++) {
@@ -33,7 +40,7 @@ export function approach(world: Driver, targetId: string): void {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const next = { x: p.x + dx, y: p.y + dy };
       const key = `${next.x},${next.y}`;
-      if (visited.has(key) || world.map[next.y]?.[next.x] !== 'land' || occupied.some(o => o.x === next.x && o.y === next.y)) continue;
+      if (visited.has(key) || map[next.y]?.[next.x] !== 'land' || occupied.some(o => o.x === next.x && o.y === next.y)) continue;
       visited.add(key); queue.push({ p: next, path: [...path, next] });
     }
   }

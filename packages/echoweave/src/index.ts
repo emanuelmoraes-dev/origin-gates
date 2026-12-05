@@ -2,7 +2,7 @@
 import { DefinitionRegistry, ownData, type DefinitionBatch } from './definitions.js';
 import { createWorldState, registerDefinitions, type WorldConfig } from './construction.js';
 import { createCharacterInstance, createFactionInstance, type CharacterConfig } from './instances.js';
-import { createRelation, movePlayer, resolve, type GameState, type WorldInstance } from './state.js';
+import { createRelation, mapFor, movePlayer, resolve, type GameState, type WorldInstance } from './state.js';
 import { executeCommand, interact, react } from './world.js';
 import { resolveContext } from './interactions.js';
 import { createInspector } from './inspection.js';
@@ -62,6 +62,7 @@ export class NarrativeWorld {
   constructor(definitions: DefinitionRegistry, config: WorldConfig) { this.#state = createWorldState(definitions, config); this.query = createQueries(this.#state); }
   get player(): InstanceHandle { return handle(this.#state.player); }
   get map() { return this.#state.map; }
+  mapFor(space?: string) { return mapFor(this.#state, space); }
   get audit() { return this.#state.audit!; }
   get inspect() { return createInspector(this.#state); }
   get definitions() { return this.#state.definitions.catalog(); }
@@ -97,7 +98,8 @@ export class NarrativeWorld {
   assignRole(request: RoleAssignment): void { assignRole(this.#state, request); }
   move(actorId: string, dx: number, dy: number): boolean {
     const state = this.#state;
-    return movePlayer(resolve(state, actorId, 'character'), dx, dy, state.map, [state.player, ...state.entities].filter(e => e.id !== actorId), state.audit?.scope());
+    const actor = resolve(state, actorId, 'character');
+    return movePlayer(actor, dx, dy, this.mapFor(actor.position.space), [state.player, ...state.entities].filter(e => e.id !== actorId), state.audit?.scope());
   }
   #result(result: EventResult): EventResult {
     const copy = ownData(result);

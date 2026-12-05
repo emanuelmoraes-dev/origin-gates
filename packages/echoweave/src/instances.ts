@@ -1,6 +1,6 @@
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 import { ownData, validateInteractions, validateOffer, validatePosition, validateResources } from './definitions.js';
-import { createEntity, identity, registerInstance, resolve, type EntityState, type FactionState, type GameState, type InstanceLookup, type InteractionBinding, type MissionOffer, type Position } from './state.js';
+import { createEntity, identity, mapFor, registerInstance, resolve, type EntityState, type FactionState, type GameState, type InstanceLookup, type InteractionBinding, type MissionOffer, type Position } from './state.js';
 import { bindRootSymbol, validateRootKey } from './references.js';
 
 export interface CharacterConfig {
@@ -16,12 +16,13 @@ export interface CharacterConfig {
 }
 
 /** Pure validation shared by individual creation and composition preparation. */
-export function prepareCharacter(world: Pick<GameState, 'objectDefinitions' | 'rootSymbols' | 'definitions' | 'missionDefinitions'> & InstanceLookup, config: CharacterConfig) {
+export function prepareCharacter(world: Pick<GameState, 'objectDefinitions' | 'rootSymbols' | 'definitions' | 'missionDefinitions' | 'map' | 'spaces'> & InstanceLookup, config: CharacterConfig) {
   const owned = ownData(config);
   const definition = world.objectDefinitions[owned.definitionId];
   if (!definition) throw new Error(`Unknown character definition: ${owned.definitionId}`);
   validateRootKey(world, owned.key);
   validatePosition(owned.position);
+  if (owned.position.space !== undefined) mapFor(world, owned.position.space);
   if (owned.resources !== undefined) validateResources(owned.resources);
   if (owned.label !== undefined && typeof owned.label !== 'string') throw new Error('Invalid character label');
   if (owned.factionId !== undefined) resolve(world, owned.factionId, 'faction');
@@ -29,6 +30,7 @@ export function prepareCharacter(world: Pick<GameState, 'objectDefinitions' | 'r
   if (definition.offer && !owned.offer) throw new Error('Offer requires a concrete opponentId');
   if (owned.offer) {
     validateOffer(owned.offer, world.definitions.catalog(), true);
+    if (owned.offer.spawn.space !== undefined) mapFor(world, owned.offer.spawn.space);
     resolve(world, owned.offer.opponentId, 'faction');
     if (!world.missionDefinitions.some(d => d.id === owned.offer!.mission)) throw new Error('Mission is not enabled in this world');
   }

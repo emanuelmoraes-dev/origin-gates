@@ -1,6 +1,6 @@
 # EchoWeave — Repertório de discussões arquiteturais e débitos técnicos
 
-**Revisão:** 1.1 (autossuficiente para agentes) · **Data:** 05/12/2026 · **Baseline:** EchoWeave 0.9.1, aprovada pelo criador após testes manuais. 415 testes automatizados reportados pelo Codex. **Arquivo de trabalho para agentes:** `docs/ECHOWEAVE_ARCHITECTURE_DISCUSSIONS.md` (local sugerido no monorepo, não instalado automaticamente).
+**Revisão:** 1.2 · **Data:** 05/12/2026 · **Baseline aprovada:** EchoWeave 0.9.1, validada pelo criador e com 415 testes confirmados antes do EXP-004. **Candidata:** EchoWeave 0.10.0, registrada na seção 9. **Arquivo de trabalho para agentes:** `docs/ECHOWEAVE_ARCHITECTURE_DISCUSSIONS.md`.
 
 ## 1. Finalidade e instruções de leitura
 
@@ -26,7 +26,7 @@ Os caminhos são relativos ao monorepo e podem mudar; localize os equivalentes p
 
 **Como consultar:** seção 2 para autonomia; seção 3 para o conflito entre reações (nova discussão); seção 4 para execução de eventos; seção 5 para papéis, referências e conhecimento; seção 6 para o inventário completo DT-01..48, AUT, EST, ENG e PROP; seção 7 para visão de longo prazo; seção 8 para manutenção e fontes. Não é preciso ler todos os detalhes históricos a cada pequena tarefa; para mudanças no núcleo, consultar os tópicos afetados e seus contrafactuais. Os exemplos de código desta discussão são conceituais, exceto quando explicitamente identificados como API vigente.
 
-### Baseline a confirmar antes de modificar
+### Baseline histórica 0.9.1
 
 - `packages/echoweave`, pacote `@echoweave/engine` 0.9.1; Origin Gates é consumidor separado. Um único interpretador para JSON e autoria TypeScript. Catálogo validado e congelado, referências concretas por mundo, consultas destacadas. O Portal TypeScript está em produção; JSON anterior é fixture. Outros cinco cenários preservados.
 - Evento é uma ação admitida com condições, um outcome exclusivo sorteado por peso, operações sequenciais, feedback e emissões guardadas. Reações têm `on`, `when` e `operations`, não outcomes probabilísticos genéricos. Despacho síncrono por ocorrência e inscrições de relações, com avaliação do estado corrente; sem arbitragem genérica nem cascatas de emissão por reação. A ordem pode afetar resultados. Não alegar execução paralela ou rollback geral.
@@ -302,7 +302,7 @@ Preservar IDs discutidos, ainda que uma mesma necessidade apareça em DT. Não c
 | PROP-02 | Contexto autoral recebido por argumentos de callback | Sugestão do criador após EXP-A02, reservada; DT-42. |
 | PROP-03 | Campos aninhados, referência armazenada, inicialização parcial | Extensão potencial do schema, adiada. |
 | PROP-04 | Identidade própria de itens/objetos não-personagem | Capacidade candidata, não definida. |
-| PROP-05 | Travessia física e continuidade entre regiões/dimensões | Capacidade futura; não simular recriando mundo sem conservar estado. |
+| PROP-05 | Travessia física e continuidade entre regiões/dimensões | Reservada na 0.9.1. A 0.10.0 implementa a travessia entre mapas do mesmo mundo, conforme seção 9. |
 
 ### 6.4. Racional das propostas ainda abertas
 
@@ -404,3 +404,20 @@ Este repertório foi formado a partir das revisões da EchoWeave até a versão 
 A revisão 1.1 torna o arquivo independente dos materiais privados de consolidação: explicita as entradas de trabalho, incorpora a orientação metodológica e remove instruções de procurar fontes externas. Não altera contratos da engine nem promove novas hipóteses a decisões aprovadas. As informações sobre a baseline são as registradas na versão aprovada; esta revisão documental não reexecutou a suíte ou inspecionou um checkout posterior. O agente deve confirmar o estado real antes de modificá-lo.
 
 Quando houver atualização, registrar a motivação e a evidência dentro deste arquivo, ou referenciar código, testes e documentação que estejam efetivamente no repositório. Não fazer de uma referência a conversa, arquivo pessoal ou consolidação externa uma condição para compreender a proposta. Se um aditivo contiver informação necessária, incorporar seu conteúdo aqui antes de distribuir a nova revisão. O agente deve conseguir iniciar uma tarefa com o prompt recebido, este arquivo e o repositório disponível, sem buscar o contexto privado do criador.
+
+## 9. EXP-004 e continuidade espacial — candidata 0.10.0
+
+**Estado em 05/12/2026:** implementação experimental, pendente de aprovação pelo criador. O relatório registra os percursos, os contrafactuais e as verificações da candidata. [A Cidade Esquecida](EXP-004.md).
+
+| Registro | Evidência e decisão |
+|---|---|
+| PROP-05 | Implementado para mapas nomeados na mesma partida. Uma posição carrega o espaço, e `relocate` troca o endereço preservando a instância. Um mosaico de mapas faria as fronteiras dependerem de coordenadas convencionadas. Registros separados por localidade exigiriam migração de IDs e dos seus vínculos a cada viagem. O uso de um registro com mapas locais preserva os vínculos e a distância de cada espaço. |
+| DT-37 e DT-38 | As duas balizas compartilham nome, posição local e definição. Cada inscrição compara o ID concreto da baliza com o alvo do fato. O teste demonstra que o acesso pelo pórtico, a iluminação do mural e o reconhecimento são atribuídos às pontas corretas. A autoria de tipos de fato e os filtros de inscrição continuam abertos. |
+| DT-39, PROP-01, PROP-06..09, ENG-03/07..11 e EST-06..10 | A lente transferida é um acontecimento observado por duas relações independentes. O despacho inline basta para efeitos compatíveis. Desembarque recusado preserva posição e impede fato. O experimento conserva as regras existentes de emissão, exclusividade e ordem. Arbitragem, emissão por reações e observadores permanecem propostas. |
+| DT-45, PROP-03 e PROP-04 | O caderno lê campos escalares do viajante. Cada fonte autorada pode fornecer uma informação nova e depois relembrá-la. A Cidade do Véu é uma composição concreta montada uma vez. Lente e relato ocupam estoques com transferência conservativa. Papéis simbólicos, referências em estado, conhecimento social e itens com identidade própria continuam extensões candidatas. |
+| DT-46 e DT-48 | O EXP-004 inclui validação de teclado e canvas em Chromium, além de testes pela API. A apresentação oferece as travessias por `interact` e as condições declaram adjacência e acesso. `command` conserva o contrato de chamada explícita do consumidor confiável. A validação geral de associação para esse método continua em discussão. |
+
+| Novo registro | Limitação observada |
+|---|---|
+| DT-49 — ciclo de vida de espaços e destinos | A partida registra seus mapas na criação. A autoria escolhe destinos absolutos, a engine testa o tile quando a passagem é usada e a jornada testa a conectividade. Se localidades passarem a ser montadas sob demanda ou mudarem de endereço, avaliar destinos ligados a âncoras concretas e validação do grafo de passagens antes da sessão. |
+| DT-50 — posição no fato de travessia | O fato carrega os IDs concretos da ação. Após `relocate`, a leitura de posição encontra o destino atual e a auditoria conserva o antes/depois. Reações que precisarem do espaço histórico do acontecimento justificam um campo declarativo de fato ou outra captura específica. A auditoria segue para diagnóstico. |

@@ -16,6 +16,12 @@ const game = new Phaser.Game({
 
 const selector = document.querySelector<HTMLSelectElement>('#scenario')!;
 const description = document.querySelector<HTMLParagraphElement>('#scenario-description')!;
+const journalSummary = document.querySelector<HTMLElement>('#journey-journal summary');
+for (const type of ['keydown', 'keyup'] as const) {
+  journalSummary?.addEventListener(type, event => {
+    if (event.code === 'Space') event.stopPropagation();
+  });
+}
 const defaultDescription = description.textContent;
 for (const scenario of scenarios) selector.add(new Option(scenario.name, scenario.id));
 selector.addEventListener('change', () => {

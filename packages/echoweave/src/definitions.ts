@@ -113,6 +113,7 @@ export function ownData<T>(value: T, seen = new WeakSet<object>()): T {
 }
 export function validatePosition(value: unknown): void {
   const p = object(value); number(p.x); number(p.y); check(Number.isInteger(p.x) && Number.isInteger(p.y), 'position must use integer tiles');
+  if (p.space !== undefined) text(p.space);
 }
 function directedRule(data: Data, catalog: DefinitionCatalog): void {
   ref(catalog.relations, data.definitionId);
@@ -226,6 +227,10 @@ function operationRule(raw: unknown, catalog: DefinitionCatalog, inReaction = fa
   switch (op.type) {
     case 'instantiateComposition': instantiateRule(op, catalog); return;
     case 'setState': case 'incrementState': stateRule(op, catalog, inReaction); return;
+    case 'relocate':
+      member(op.entity, ['actor', 'target']); validatePosition(op.to);
+      if (op.message !== undefined) text(op.message);
+      return;
     case 'transfer': {
       if (op.message !== undefined) text(op.message);
       const legs = list(op.legs);
@@ -315,12 +320,17 @@ function validateComposition(definition: CompositionDefinition, catalog: Definit
   for (const item of definition.factions ?? []) ref(catalog.factions, item.definitionId);
   for (const item of definition.characters ?? []) {
     ref(catalog.characters, item.definitionId); validatePosition(item.position);
+    check(!Object.hasOwn(item.position, 'space'), 'composition positions inherit their space from the origin');
     if (item.label !== undefined) check(typeof item.label === 'string', 'invalid label');
     if (item.resources !== undefined) validateResources(item.resources);
     if (item.interactions !== undefined) validateInteractions(item.interactions, catalog);
     if (item.faction !== undefined) compatible(item.faction, ['faction']);
     check(!catalog.characters[item.definitionId].offer || item.offer !== undefined, 'composition member requires an explicit local offer');
-    if (item.offer !== undefined) { const offer = offerContent(item.offer, catalog); compatible(offer.opponent, ['faction']); }
+    if (item.offer !== undefined) {
+      const offer = offerContent(item.offer, catalog);
+      check(!Object.hasOwn(object(offer.spawn), 'space'), 'composition spawns inherit their space from the origin');
+      compatible(offer.opponent, ['faction']);
+    }
   }
   for (const item of definition.relations ?? []) {
     ref(catalog.relations, item.definitionId); number(item.intensity);
@@ -370,8 +380,9 @@ function validate(catalog: DefinitionCatalog) {
     for (const raw of outcomes) {
       const outcome = object(raw); text(outcome.id); number(outcome.weight); check(outcome.weight > 0, 'weight must be positive'); total += outcome.weight;
       const operations = list(outcome.operations);
-      check(operations.length === 1 || !operations.some(op => object(op).type === 'transfer'), 'transfer must be the only outcome operation');
-      check(operations.length === 1 || !operations.some(op => object(op).type === 'instantiateComposition'), 'instantiateComposition must be the only outcome operation');
+      for (const type of ['transfer', 'instantiateComposition', 'relocate']) {
+        check(operations.length === 1 || !operations.some(op => object(op).type === type), `${type} must be the only outcome operation`);
+      }
       for (const op of operations) operationRule(op, catalog);
       const feedback = object(outcome.feedback); text(feedback.color); text(feedback.message); number(feedback.durationMs); check(feedback.durationMs >= 0, 'negative feedback duration');
     }
@@ -383,6 +394,7 @@ function validate(catalog: DefinitionCatalog) {
     for (const op of list(definition.operations)) {
       check(object(op).type !== 'transfer', 'transfer requires a command outcome');
       check(object(op).type !== 'instantiateComposition', 'instantiateComposition requires a command outcome');
+      check(object(op).type !== 'relocate', 'relocate requires a command outcome');
       operationRule(op, catalog, true);
     }
   }

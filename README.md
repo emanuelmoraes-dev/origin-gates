@@ -1,6 +1,8 @@
 # Origin Gates e EchoWeave
 
-**EchoWeave 0.9.1** é a engine narrativa declarativa deste repositório. **Origin Gates** é o jogo que a usa. O cenário Portal das Duas Margens carrega a autoria TypeScript aprovada no EXP-A02 e apresenta o estado de cada acordo. [README da EchoWeave](packages/echoweave/README.md) · [Quick Start](packages/echoweave/docs/QUICK_START.md) · [Manual](packages/echoweave/docs/ENGINE_GUIDE.md) · [Entrega 0.9.1](docs/ECHOWEAVE-0.9.1.md).
+**EchoWeave 0.10.0** é a engine narrativa declarativa deste repositório. **Origin Gates** é o jogo que a usa. A versão 0.10.0 acrescenta travessia entre mapas da mesma partida. [README da EchoWeave](packages/echoweave/README.md) · [Quick Start](packages/echoweave/docs/QUICK_START.md) · [Manual](packages/echoweave/docs/ENGINE_GUIDE.md).
+
+**EXP-004 · A Cidade Esquecida.** Em **07 — A Cidade Esquecida**, explore a Vigília, o Esteiro de Vidro e a Cidade do Véu. Decida onde instalar uma lente, descubra a escada de maré e volte com o ritmo que destranca o Arquivo. [Jornada e percursos de jogo](docs/EXP-004.md).
 
 Os experimentos [EXP-A01](docs/EXP-A01.md) e [EXP-A02](docs/EXP-A02.md) registram a evolução da autoria, dos parâmetros e dos estados do Portal.
 
@@ -40,7 +42,7 @@ npm run dev
 
 O comando compila a engine, inicia seu `tsc --watch` e o Vite do jogo. Alterações na engine recompilam seus artefatos públicos; o Vite observa o pacote compilado sem alias para `src`. Use o endereço exibido pelo Vite, normalmente http://localhost:5173/; se a porta estiver ocupada, será escolhida outra. Ctrl+C encerra os dois processos.
 
-WASD/setas movem e apontam para um vizinho. Espaço confirma a interação e R reinicia o cenário atual. O seletor oferece seis cenários. [Controles e regras do jogo](packages/origin-gates/README.md).
+WASD/setas movem e apontam para um vizinho. Espaço confirma a interação e R reinicia o cenário atual. O seletor oferece sete cenários. [Controles e regras do jogo](packages/origin-gates/README.md).
 
 ## Verificações
 
@@ -66,7 +68,7 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 
 ## Conteúdo, API e diagnósticos
 
-- [Contrato técnico da EchoWeave](packages/echoweave/docs/ENGINE_CONTRACT.md#echoweave-e-consolidação-do-portal--091).
+- [Contrato técnico da EchoWeave](packages/echoweave/docs/ENGINE_CONTRACT.md#espaços-nomeados-e-travessia--0100).
 - [Exemplo completo de consumidor](scripts/consumer/index.ts), compilado e executado pela prova do tarball.
 - [Exemplo de composições](packages/echoweave/examples/compositions.ts).
 - [Configurações dos cenários 01 a 05](packages/origin-gates/src/data/scenarios.json).
@@ -74,6 +76,7 @@ Os comandos do jogo constroem primeiro a dependência pública. Para conferir os
 - [Regras do Cais da Estiva](packages/origin-gates/src/data/quay.json).
 - [Ofertas, acordo, reconhecimento e pagamento nas Salinas](packages/origin-gates/src/data/salinas.json).
 - [Autoria e montagem de produção do Portal](packages/origin-gates/src/content/portal/index.ts).
+- [Autoria e montagem da Cidade Esquecida](packages/origin-gates/src/content/forgotten-city/index.ts).
 - [Adaptador](packages/origin-gates/src/content/originGates.ts) registra o catálogo e monta o cenário selecionado.
 - [Renderer](packages/origin-gates/src/render/OriginScene.ts): usa consultas narrativas destacadas e IDs para os elementos visuais.
 - [Painel](packages/origin-gates/src/dev/AuditPanel.ts): usa somente auditoria, inspeção e exportação públicas. Continua exclusivo de desenvolvimento; a coleta permanece desligada em produção.
@@ -82,13 +85,13 @@ Consultas narrativas não dependem da auditoria. O painel preserva filtros, árv
 
 ## Cobertura e limites
 
-A reorganização preserva os 302 testes anteriores. As unidades que antes usavam o adaptador interno agora usam as fixtures literais TypeScript já existentes, sem carregar JSONs de produção; elas continuam dentro do pacote da engine e mantêm suas asserções. Os testes de produção e de apresentação ficam no jogo e usam exclusivamente a API pública.
+A candidata preserva os 415 testes da 0.9.1 e acrescenta provas de travessia pela API pública e dos percursos da Cidade Esquecida. Os testes de produção e de apresentação ficam no jogo e usam exclusivamente a API pública.
 
 | Local | Testes atuais |
 |---|---:|
-| Engine, incluindo autoria, contexto e estado narrativo | 338 |
-| Jogo, incluindo equivalência semântica no Portal | 67 |
+| Engine, incluindo autoria, estado narrativo e espaços nomeados | 346 |
+| Jogo, incluindo equivalência no Portal e viagens da Cidade Esquecida | 73 |
 | Fronteira arquitetural na raiz | 10 |
-| Total | 415 |
+| Total | 429 |
 
-A equivalência dos três primeiros cenários compara identidades correspondentes, vínculos e propriedades. No cais, nas Salinas e no portal, os testes repetem o mesmo percurso com a auditoria ligada e desligada e comparam o estado final. A partida vive em memória e reinicia ao trocar de cenário.
+A equivalência dos três primeiros cenários compara identidades correspondentes, vínculos e propriedades. No cais, nas Salinas e no portal, os testes repetem o mesmo percurso com a auditoria ligada e desligada e comparam o estado final. Na Cidade Esquecida, viagens preservam o estado em memória e uma nova partida monta instâncias próprias.

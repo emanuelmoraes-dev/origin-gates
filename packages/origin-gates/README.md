@@ -1,12 +1,12 @@
 # Origin Gates — consumidor da engine
 
-Este workspace contém conteúdo, adaptação e apresentação do jogo. Consome a EchoWeave pelo pacote público `@echoweave/engine` 0.9.1, resolvido pelo npm workspace. [Documentação da EchoWeave](../echoweave/README.md).
+Este workspace contém conteúdo, adaptação e apresentação do jogo. Consome a EchoWeave pelo pacote público `@echoweave/engine` 0.10.0, resolvido pelo npm workspace. [Documentação da EchoWeave](../echoweave/README.md).
 
 Na raiz, `npm run dev` mantém a compilação da engine e o Vite ativos. `npm run build --workspace=@origin-gates/game` e `npm test --workspace=@origin-gates/game` também constroem a dependência primeiro.
 
 ## Jogar
 
-WASD ou setas movem um tile por pressionamento. A direção aponta para um alvo adjacente e Espaço interage. Com vários vizinhos, os cenários 04 a 06 aguardam a escolha de um alvo. R reinicia. Clique na área do jogo caso o foco esteja em outro controle.
+WASD ou setas movem um tile por pressionamento. A direção aponta para um alvo adjacente e Espaço interage. Com vários vizinhos, os cenários 04 a 07 aguardam a escolha de um alvo. R reinicia. Clique na área do jogo caso o foco esteja em outro controle.
 
 - **01 — Campo de treinamento:** aproxime-se do Guardião. Há 50% de acerto e 50% de esquiva; acertos causam 10 HP. Vermelho/branco são feedback temporário. Mortos desaparecem e deixam de bloquear o tile.
 - **02 — Lealdades rivais:** aceite uma missão de um representante, elimine o alvo e volte ao contratante para entregar. Há uma missão pendente por representante, missões simultâneas e repetição com novos alvos. Reputações começam em 50; entregar soma 20 ao contratante e subtrai 15 ao adversário, entre 0–100. Abaixo de 20, novas missões são recusadas. Bônus de dano usa a reputação posterior à entrega e acumula até 50.
@@ -14,6 +14,7 @@ WASD ou setas movem um tile por pressionamento. A direção aponta para um alvo 
 - **04 — Cais da Estiva.** Você chega com seis fichas e uma corda. Do ponto inicial, aponte → para Tranca, ↓ para Lia ou ← para Dora. Veja a ação ao pé do mapa e confirme com Espaço. Quando há vários vizinhos, o cais espera sua escolha. Lia pode rever o preço, Nilo pode ficar hostil e a balsa reconhece cordas efetivamente entregues. [Percursos e contrafactuais](../../docs/EXP-001.md).
 - **05 — Passagem das Salinas.** Aponte ↓ para Iara, ← para Poente ou → para Nascente. Espaço aceita o serviço indicado, enfrenta a fera ou recebe o pagamento, conforme o vizinho e o estado do acordo. Você pode liberar os dois caminhos antes de falar com Iara. [Três percursos para validação](../../docs/EXP-002.md).
 - **06 — Portal das Duas Margens.** Aponte ↑ para o portal, ← para o posto Oeste ou → para o Leste. Saia pelo corredor ao sul para chegar aos obstáculos. A partida sorteia duas ameaças ou dois reparos. Resolver os dois problemas libera o portal. [Percursos para as duas situações](../../docs/EXP-003.md).
+- **07 — A Cidade Esquecida.** Fale com Ina, teste o Arquivo ou tome a balsa para o Esteiro de Vidro. Abra o Caderno de viagem acima do mapa para rever o que descobriu. Por padrão, R sorteia a maré de novo. Use `?exp004=nevoa` ou `?exp004=vazante` na URL e selecione o cenário 07 para reproduzir a condição. [Percursos e pistas](../../docs/EXP-004.md#jogar).
 
 ## Editar o conteúdo
 
@@ -27,8 +28,10 @@ Em `src/data/salinas.json` ficam as regras e a definição do acordo. A montagem
 
 O cenário 06 usa `src/content/portal/` para autorar as regras, sortear a variante e montar as margens. O painel consulta o status da composição de compromisso por posto e executor. A configuração e as regras JSON anteriores ficam nas fixtures de regressão. [Validação manual do Portal](../../docs/ECHOWEAVE-0.9.1.md#conferência-manual-do-portal).
 
+O cenário 07 usa `src/content/forgotten-city/` para os mapas, as fontes de conhecimento e as relações que reagem às instalações de lentes e às travessias. A montagem cria a Cidade do Véu uma vez e liga suas entradas às instâncias do esteiro. [Decisões do EXP-004](../../docs/EXP-004.md#arquitetura).
+
 ## Diagnósticos
 
 Em desenvolvimento, **Abrir inspetor** mantém lista/árvore causal, filtros, seleção, JSON de instâncias, retenção, exportação e limpeza. Trocar cenário ou reiniciar troca o mundo e desmonta a assinatura anterior. Exportar solicita download do histórico completo retido e snapshots, sem filtros. Em produção, painel e coleta permanecem desativados por padrão.
 
-O renderer usa `world.query`, `move`, `interact` e `react`; o painel usa `audit`, `inspect` e `diagnostics`. Não há acesso ao estado interno da engine. A sobreposição visual conhecida de legendas no JSON não foi reformulada nesta versão.
+O renderer usa `world.query`, `mapFor`, `move`, `interact` e `react`. O painel usa `audit`, `inspect` e `diagnostics`. A sobreposição visual conhecida de legendas na região JSON do inspetor permanece registrada.

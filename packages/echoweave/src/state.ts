@@ -5,7 +5,8 @@ import { initialState, type StateSchema, type StateValues } from './narrative-st
 import { AuditLog, audited, auditScope, auditSource, mutation, note, type AuditScope } from './audit.js';
 import { inspectInstance } from './inspection.js';
 
-export interface Position { x: number; y: number }
+/** Tile coordinates in the default map, or in a named space of the same world. */
+export interface Position { x: number; y: number; space?: string }
 export interface InteractionBinding {
   readonly event: string;
   readonly context?: { readonly offer: 'target' };
@@ -116,6 +117,7 @@ export function compositionOwner(world: GameState, instance: Identity): Composit
 export interface GameState extends IdentityStore {
   scenario: string;
   readonly map: WorldMap;
+  readonly spaces?: Readonly<Record<string, WorldMap>>;
   readonly stateSchema?: StateSchema;
   readonly state?: StateValues;
   readonly definitions: DefinitionRegistry;
@@ -266,19 +268,42 @@ export function pendingMission(world: GameState, executorId: string, contractorI
 }
 export function isPendingMission(mission: Pick<MissionState, 'status'>): boolean { return mission.status === 'active' || mission.status === 'ready'; }
 
+export function mapFor(world: Pick<GameState, 'map' | 'spaces'>, space?: string): WorldMap {
+  if (space === undefined) return world.map;
+  if (!world.spaces || !Object.hasOwn(world.spaces, space)) throw new Error(`Unknown space: ${space}`);
+  return world.spaces[space];
+}
+
+export function tileDistance(from: Position, to: Position): number | undefined {
+  if (from.space !== to.space) return undefined;
+  return Math.abs(from.x - to.x) + Math.abs(from.y - to.y);
+}
+
 export function isAdjacent(a: EntityState, b: EntityState): boolean {
-  return Math.abs(a.position.x - b.position.x) + Math.abs(a.position.y - b.position.y) === 1;
+  return tileDistance(a.position, b.position) === 1;
+}
+
+function vacantLand(position: Position, map: WorldMap, occupants: readonly EntityState[]): boolean {
+  return map[position.y]?.[position.x] === 'land'
+    && !occupants.some(entity => entity.hp > 0 && tileDistance(entity.position, position) === 0);
+}
+
+export function relocateCharacter(world: GameState, character: EntityState, to: Position, scope?: AuditScope): boolean {
+  const map = mapFor(world, to.space);
+  const before = character.position;
+  if (character.hp <= 0 || tileDistance(before, to) === 0 || !vacantLand(to, map, [world.player, ...world.entities])) return false;
+  character.position = { ...to };
+  mutation(scope, character, 'position', before, character.position, 'relocate');
+  return true;
 }
 
 export function movePlayer(player: EntityState, dx: number, dy: number, map: WorldMap, occupants: readonly EntityState[], scope?: AuditScope): boolean {
   return audited(scope, { category: 'movement', instanceIds: [player.id], data: { dx, dy } }, current => {
   if (player.hp <= 0 || Math.abs(dx) + Math.abs(dy) !== 1) return false;
-  const x = player.position.x + dx;
-  const y = player.position.y + dy;
-  if (map[y]?.[x] !== 'land') return false;
-  if (occupants.some(entity => entity.hp > 0 && entity.position.x === x && entity.position.y === y)) return false;
   const before = player.position;
-  player.position = { x, y };
+  const next = { ...before, x: before.x + dx, y: before.y + dy };
+  if (!vacantLand(next, map, occupants)) return false;
+  player.position = next;
   mutation(current, player, 'position', before, player.position, 'movePlayer');
   return true;
   }, moved => moved ? 'accepted' : 'rejected');

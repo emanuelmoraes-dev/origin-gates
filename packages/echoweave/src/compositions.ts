@@ -2,19 +2,17 @@ import { audited, auditSource, mutation, note, type AuditScope } from './audit.j
 import { ownData, validatePosition } from './definitions.js';
 import { createCharacterInstance, createFactionInstance, prepareCharacter, type CharacterConfig } from './instances.js';
 import { compositionScope, parseReference, ReferenceResolutionError, requireReference, resolveReference, validateAlias, type ReferenceInput, type ResolutionContext } from './references.js';
-import { createRelation, identity, instanceIdAt, prepareRelation, registerInstance, type CompositionState, type GameState, type InstanceIdentity, type Position, type RelationState, type WorldInstance } from './state.js';
+import { createRelation, identity, instanceIdAt, mapFor, prepareRelation, registerInstance, type CompositionState, type GameState, type InstanceIdentity, type RelationState, type WorldInstance } from './state.js';
 import type { CompositionConfig, CompositionReference } from './composition-types.js';
 import { initialState } from './narrative-state.js';
 
-function spatialPosition(world: GameState, position: Position): void {
-  validatePosition(position);
-  if (world.map[position.y]?.[position.x] !== 'land') throw new Error(`Composition position must be land inside the map: ${position.x},${position.y}`);
-}
 function prepareComposition(world: GameState, config: CompositionConfig, scope?: AuditScope) {
   const request = ownData(config);
   const definition = world.definitions.catalog().compositions[request.definitionId];
   if (!definition) throw new Error(`Unknown composition definition: ${request.definitionId}`);
   validatePosition(request.origin);
+  const space = request.origin.space;
+  const map = mapFor(world, space);
   if (request.key !== undefined) {
     validateAlias(request.key);
     if (Object.hasOwn(world.compositionAliases, request.key)) throw new Error(`Duplicate composition alias: ${request.key}`);
@@ -64,12 +62,15 @@ function prepareComposition(world: GameState, config: CompositionConfig, scope?:
     resolutions.push({ reference, context, id: instance?.id });
     return instance;
   };
-  const translate = (local: Position) => {
-    const position = { x: request.origin.x + local.x, y: request.origin.y + local.y };
-    spatialPosition(world, position);
-    return position;
+  const translate = (local: { x: number; y: number }) => {
+    const x = request.origin.x + local.x;
+    const y = request.origin.y + local.y;
+    if (map[y]?.[x] !== 'land') throw new Error(`Composition position must be land inside the map: ${x},${y}`);
+    return { x, y, ...(space === undefined ? {} : { space }) };
   };
-  const occupied = new Set([world.player, ...world.entities].filter(c => c.hp > 0).map(c => `${c.position.x},${c.position.y}`));
+  const occupied = new Set([world.player, ...world.entities]
+    .filter(c => c.hp > 0 && c.position.space === space)
+    .map(c => `${c.position.x},${c.position.y}`));
   const characterPlans = characters.map(item => {
     const position = translate(item.position);
     const tile = `${position.x},${position.y}`;
