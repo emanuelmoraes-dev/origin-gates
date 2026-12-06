@@ -115,16 +115,22 @@ export function evaluateState(world: GameState, owner: StateOwner, condition: St
   });
   return before === condition.value;
 }
-export function changeState(world: GameState, owner: StateOwner, operation: StateOperation, scope?: AuditScope): void {
+export function prepareStateChange(world: GameState, owner: StateOwner, operation: StateOperation, scope?: AuditScope): () => void {
   const { values, field, key, before } = readState(world, owner, operation);
   const after = operation.type === 'incrementState' ? (before as number) + operation.delta : operation.value;
   validateFieldValue(field, key, after);
-  values[key] = after;
-  const property = `state.${key}`;
-  if (owner === 'world') {
-    note(scope, { category: 'mutation', status: Object.is(before, after) ? 'unchanged' : 'applied',
-      data: { owner: 'world', property, before, after, operation: operation.type } });
-  } else {
-    mutation(scope, owner, property, before, after, operation.type);
-  }
+  return () => {
+    values[key] = after;
+    const property = `state.${key}`;
+    if (owner === 'world') {
+      note(scope, { category: 'mutation', status: Object.is(before, after) ? 'unchanged' : 'applied',
+        data: { owner: 'world', property, before, after, operation: operation.type } });
+    } else {
+      mutation(scope, owner, property, before, after, operation.type);
+    }
+  };
+}
+
+export function changeState(world: GameState, owner: StateOwner, operation: StateOperation, scope?: AuditScope): void {
+  prepareStateChange(world, owner, operation, scope)();
 }

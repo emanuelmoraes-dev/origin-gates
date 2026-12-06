@@ -15,6 +15,7 @@ import quay from '../data/quay.json';
 import salinas from '../data/salinas.json';
 import { portalDefinitions, portalScenario } from './portal';
 import { forgottenCityDefinitions, forgottenCityScenario } from './forgotten-city';
+import { expeditionDefinitions, expeditionScenario } from './expedition';
 import { worldMap } from './map';
 
 interface ScenarioDefinition {
@@ -22,7 +23,7 @@ interface ScenarioDefinition {
   name: string;
   description?: string;
   missions: readonly string[];
-  prepare(random: () => number): Pick<WorldConfig, 'player' | 'spaces' | 'state'> & Partial<Pick<WorldConfig, 'map'>> & {
+  prepare(random: () => number): Pick<WorldConfig, 'player' | 'spaces' | 'state' | 'terrainAccess'> & Partial<Pick<WorldConfig, 'map'>> & {
     mount(world: NarrativeWorld): void;
   };
 }
@@ -34,6 +35,7 @@ engine.registerDefinitions({
   events: [attack, ...Object.values(socialEvents), ...quay.events, ...salinas.events, ...portalDefinitions.events!, ...forgottenCityDefinitions.events!],
   compositions: [...compositions, ...salinas.compositions, ...portalDefinitions.compositions!, ...forgottenCityDefinitions.compositions!],
 } as DefinitionBatch);
+engine.registerDefinitions(expeditionDefinitions);
 export const scenarios: readonly ScenarioDefinition[] = [
   ...scenarioData.map(({ player, compositions, ...metadata }): ScenarioDefinition => ({
     ...metadata,
@@ -46,6 +48,7 @@ export const scenarios: readonly ScenarioDefinition[] = [
   })),
   portalScenario,
   forgottenCityScenario,
+  expeditionScenario,
 ];
 
 /** File organization belongs to the game; contextual resolution belongs to the engine. */

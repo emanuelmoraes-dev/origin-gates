@@ -233,3 +233,9 @@ Incorporar este repertório ao Documento Mestre na seção de gameplay, progress
 Antes de alterar o objetivo de um experimento, comparar com o plano anterior e classificar cada objetivo relevante como preservado, ampliado, adiado ou abandonado com justificativa. Novas discussões não devem apagar objetivos antigos silenciosamente. Ao concluir uma intervenção, registrar o que foi demonstrado, o que permaneceu hipótese, decisões tomadas, evidências e limitações. Não promover escolhas experimentais a cânone definitivo sem aprovação do criador.
 
 **Síntese de design:** o universo, com suas criaturas, conhecimentos, tecnologias, sociedades e oportunidades, deve constituir o espaço de evolução do personagem. O jogador explora não apenas para descobrir o que existe, mas para descobrir aquilo em que pode se transformar. O objetivo é uma história vivida, não uma barra preenchida.
+
+## 13. Evidências da candidata EXP-005
+
+A Marulha, criatura experimental, pode ser analisada viva. Recolher a muda e confirmar a incorporação na Cabine são decisões distintas. A mudança habilita água e reduz a força de 18 para 11, com uma única aplicação efetiva. O mapa dá utilidade concreta à capacidade, e a relação com Sena permite compensar a perda de força num confronto. Na vazante, o Croqui também abre uma solução por conhecimento. Os valores descrevem o equilíbrio provisório desta jornada. [Relatório e percursos](EXP-005.md).
+
+O mesmo desafio fundamenta justiça e economia posteriores. O material de incorporação tem origem viva e estoque finito. Uma disputa de acesso poderia contrapor os interesses de Véspera, os pesquisadores e quem depende da margem. Por enquanto, quantidade escalar e uma fonte são suficientes. A proveniência de lotes, a alternância entre fontes e o valor de preservar cada contrapartida devem ser reavaliados quando duas ou mais adaptações coexistirem.

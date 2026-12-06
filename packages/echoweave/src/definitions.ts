@@ -129,6 +129,8 @@ function valueRule(raw: unknown, catalog: DefinitionCatalog, inComparison = fals
   const v = object(raw);
   switch (v.source) {
     case 'attribute': text(v.key); return;
+    case 'resource': member(v.entity, participants); resourceKey(v.key); return;
+    case 'stateNumber': member(v.entity, participants); validateStateKey(v.key); return;
     case 'directedRelation': directedRule(v, catalog); if (v.ifMissing !== undefined) number(v.ifMissing); return;
     case 'relationTotal': {
       check(inComparison, 'relation total requires a comparison');
@@ -231,6 +233,17 @@ function operationRule(raw: unknown, catalog: DefinitionCatalog, inReaction = fa
       member(op.entity, ['actor', 'target']); validatePosition(op.to);
       if (op.message !== undefined) text(op.message);
       return;
+    case 'spendResources': {
+      member(op.entity, ['actor', 'target']);
+      if (op.message !== undefined) text(op.message);
+      const costs = Object.entries(object(op.costs));
+      check(costs.length > 0, 'empty resource costs');
+      for (const [key, amount] of costs) { resourceKey(key); quantity(amount, 1); }
+      if (op.state !== undefined) {
+        for (const [key, value] of Object.entries(object(op.state))) { validateStateKey(key); validateStateValue(value); }
+      }
+      return;
+    }
     case 'transfer': {
       if (op.message !== undefined) text(op.message);
       const legs = list(op.legs);
@@ -373,14 +386,14 @@ function validate(catalog: DefinitionCatalog) {
     for (const c of list(definition.conditions)) conditionRule(c, catalog);
     for (const raw of list(definition.emits ?? [])) {
       const emission = object(raw); text(emission.type);
-      if (emission.on !== undefined) member(emission.on, ['targetDeath', 'transferApplied']);
+      if (emission.on !== undefined) member(emission.on, ['targetDeath', 'targetDamaged', 'transferApplied']);
     }
     const outcomes = list(definition.outcomes); check(outcomes.length, 'empty outcomes');
     let total = 0;
     for (const raw of outcomes) {
       const outcome = object(raw); text(outcome.id); number(outcome.weight); check(outcome.weight > 0, 'weight must be positive'); total += outcome.weight;
       const operations = list(outcome.operations);
-      for (const type of ['transfer', 'instantiateComposition', 'relocate']) {
+      for (const type of ['transfer', 'spendResources', 'instantiateComposition', 'relocate']) {
         check(operations.length === 1 || !operations.some(op => object(op).type === type), `${type} must be the only outcome operation`);
       }
       for (const op of operations) operationRule(op, catalog);
@@ -393,6 +406,7 @@ function validate(catalog: DefinitionCatalog) {
     for (const c of list(definition.when)) conditionRule(c, catalog, true);
     for (const op of list(definition.operations)) {
       check(object(op).type !== 'transfer', 'transfer requires a command outcome');
+      check(object(op).type !== 'spendResources', 'spendResources requires a command outcome');
       check(object(op).type !== 'instantiateComposition', 'instantiateComposition requires a command outcome');
       check(object(op).type !== 'relocate', 'relocate requires a command outcome');
       operationRule(op, catalog, true);

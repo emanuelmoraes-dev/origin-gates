@@ -56,7 +56,7 @@ Use `interactions` para listar eventos que um alvo oferece. `world.interact({ ac
 - `when` determina a seleção. `conditions` valida a ação selecionada. Uma recusa encerra a interação.
 - `outcomes` descreve resultados exclusivos com pesos positivos. A engine sorteia um resultado. Forneça `random: () => 0` ou outra amostra em `[0, 1)` para testes reproduzíveis.
 - `operations` aplica mudanças declaradas. `feedback` dá à interface mensagem, cor e duração. Leia o resultado estruturado para separar execução e recusa.
-- `emits` pode publicar fatos em comandos admitidos. `targetDeath` e `transferApplied` condicionam as emissões à morte causada pela ação ou à transferência aplicada.
+- `emits` pode publicar fatos em comandos admitidos. `targetDeath`, `targetDamaged` e `transferApplied` condicionam as emissões à morte, à perda efetiva de HP do alvo ou à transferência aplicada.
 
 Use `world.command({ eventId, actorId, targetId, random })` quando a aplicação já sabe qual evento solicitar. Esse método avalia `when` e `conditions` diretamente. Para antecipar a ação de um botão, `query.interaction(actorId, targetId)` informa o evento selecionável sem validar custo ou executar operações. As regras de proximidade devem ser declaradas quando forem pertinentes.
 
@@ -120,6 +120,16 @@ const fulfill = status.set('fulfilled');
 Recursos materiais têm saldo por personagem. Inicialize o saldo em `resources`. Use a operação `transfer` para mover quantidades inteiras positivas entre ator e alvo. Ela ocupa sozinha o resultado e aceita uma perna por recurso. A engine verifica todas as pernas e a capacidade do destino antes de alterar saldos. Uma transferência recusada preserva os saldos e a regra que depende de `transferApplied` não recebe o fato. O construtor genérico de estado escreve em seu próprio espaço, separado de recursos, HP, intensidade, papéis e identidade.
 
 No Portal, o status do compromisso mora na composição, os bloqueios são relações e as duas fichas saem efetivamente do caixa do posto. Esse arranjo permite resolver um bloqueio sem abrir um compromisso e liberar a travessia sem sacar recompensa. [Montagem do Portal](../../origin-gates/src/content/portal/index.ts) · [Provas de transferência](../tests/resources.test.ts).
+
+### Aplicar um custo e habilitar uma capacidade
+
+`spendResources` debita custos inteiros de um personagem e pode atualizar campos de seu estado na mesma operação. Use-a como única operação do outcome. Por exemplo, `{ type: 'spendResources', entity: 'actor', costs: { stamp: 1 }, state: { permitted: true } }` aplica a credencial somente se o selo estiver disponível e a atualização estiver de acordo com o esquema do personagem. Um `when` ou uma condição pode exigir que a credencial ainda esteja desativada.
+
+Em `WorldConfig.terrainAccess`, `{ water: { key: 'permitted', value: true } }` permite ao personagem caminhar na água enquanto seu campo satisfizer a regra. A autorização vale em todos os espaços da partida que declarar essa configuração. Limites, ocupação e sobrevivência continuam sendo verificados. Use `world.query.distance(fromId, toId)` para ler distância Manhattan em um espaço.
+
+Compare saldos com `{ source: 'resource', entity: 'actor', key: 'stamp' }`. Para uma quantidade declarada no esquema, como alcance ou força variável, use `{ source: 'stateNumber', entity: 'actor', key: 'force' }` em comparações ou operações numéricas. Assim, um mesmo evento pode ler os valores de quem age, seja jogador ou outro personagem.
+
+Na raiz do monorepo, execute `npm run build:engine` e `node --experimental-strip-types packages/echoweave/examples/terrain-access.ts`. O exemplo imprime `Antes da credencial false`, `Credencial ativa. Selos restantes 0` e `Depois da credencial true`. [Exemplo executável](../examples/terrain-access.ts).
 
 ## Organize autoria em módulos
 

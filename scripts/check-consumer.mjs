@@ -44,8 +44,13 @@ try {
   if (crossings.trim().replaceAll('\r\n', '\n') !== 'island | tiles 3 | cordas 1\ndefault | tiles 2 | cordas 1') {
     throw new Error(`Unexpected named spaces output:\n${crossings}`);
   }
+  const terrainExample = resolve(consumer, 'terrain-access.ts');
+  copyFileSync(resolve(consumer, 'node_modules/@echoweave/engine/examples/terrain-access.ts'), terrainExample);
+  const access = run(['--experimental-strip-types', terrainExample], consumer);
+  const expectedAccess = ['Antes da credencial false', 'Credencial ativa. Selos restantes 0', 'Depois da credencial true'];
+  if (access.trim().replaceAll('\r\n', '\n') !== expectedAccess.join('\n')) throw new Error(`Unexpected terrain access output:\n${access}`);
   console.log(`Independent packed consumer passed: ${packed.filename}; ESM, declarations, compositions, interaction, queries, TypeScript authorship, scoped bindings, narrative state and blocked deep imports.`);
-  console.log('Quick Start and named spaces passed from the installed package.');
+  console.log('Quick Start, named spaces and terrain access passed from the installed package.');
 } catch (error) {
   if (error.stdout) process.stderr.write(error.stdout);
   if (error.stderr) process.stderr.write(error.stderr);

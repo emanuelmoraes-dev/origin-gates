@@ -3,7 +3,7 @@ import { discoverCandidates } from './composition-events.js';
 import type { CandidateFilter } from './composition-types.js';
 import type { CompositionState } from './state.js';
 import { findInteraction } from './interactions.js';
-import { isAdjacent, isPendingMission, matchingCompositions, resolve, type EntityState, type FactionState, type GameState, type Identity, type MissionOffer, type MissionState, type Position, type RelationState } from './state.js';
+import { isAdjacent, isPendingMission, matchingCompositions, resolve, tileDistance, type EntityState, type FactionState, type GameState, type Identity, type MissionOffer, type MissionState, type Position, type RelationState } from './state.js';
 import type { StateSnapshot } from './narrative-state.js';
 
 export type ReadonlyData<T> = T extends object ? { readonly [K in keyof T]: ReadonlyData<T[K]> } : T;
@@ -46,6 +46,8 @@ export function createQueries(world: GameState) {
       return characterView(resolve(world, id, 'character'));
     },
     adjacent: (actorId: string): readonly CharacterView[] => Object.freeze(adjacentCharacters(world, actorId).map(characterView)),
+    distance: (fromId: string, toId: string): number | undefined =>
+      tileDistance(resolve(world, fromId, 'character').position, resolve(world, toId, 'character').position),
     candidates: (sourceId: string, filter: CandidateFilter): readonly CharacterView[] =>
       Object.freeze(discoverCandidates(world, sourceId, filter).map(characterView)),
     compositions: (filter: CompositionFilter = {}): readonly CompositionView[] =>

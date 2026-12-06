@@ -3,7 +3,7 @@ import { instantiateForEvent } from './composition-events.js';
 import type { CompositionOwnerRef, InstantiateCompositionOperation } from './composition-types.js';
 import type { CommandParticipant, ContextualReference, ParticipantRef } from './contextual.js';
 import { changeState, evaluateState, type StateAddress, type StateCondition, type StateOperation } from './narrative-state.js';
-import { transferResources, type TransferOperation } from './resources.js';
+import { spendResources, transferResources, type SpendResourcesOperation, type TransferOperation } from './resources.js';
 import { addRelationDelta, compositionOwner, createRelation, findRelation, getRelationIntensity, identity, isAdjacent, matchingCompositions, pendingMission, registerInstance, relocateCharacter, requireRelation, resolve, tileDistance, type EntityState, type GameState, type MissionOffer, type MissionState, type MissionStatus, type Position, type WorldInstance } from './state.js';
 import { audited, auditSource, mutation, note, type AuditScope } from './audit.js';
 
@@ -11,6 +11,7 @@ type BasicCondition = 'actorAlive' | 'targetAlive' | 'adjacent' | 'targetAttacka
 interface DirectedRelation { definitionId: string; from: ParticipantRef; to: ParticipantRef }
 type Value = number | { source: 'attribute'; key: string } | { source: 'relation'; faction: 'faction' | 'opponent' } | { source: 'missionTargetHp' }
   | { source: 'relationIntensity' } | { source: 'distance'; from: ParticipantRef; to: ParticipantRef }
+  | { source: 'resource' | 'stateNumber'; entity: ParticipantRef; key: string }
   | ({ source: 'directedRelation'; ifMissing?: number } & DirectedRelation);
 type ComparisonValue = Value
   | { source: 'relationTotal'; definitionId: string; endpoint: 'source' | 'target'; participant: 'actor' | 'target' | CompositionOwnerRef };
@@ -28,6 +29,7 @@ export type Condition = BasicCondition
 export type Operation =
   | InstantiateCompositionOperation
   | TransferOperation
+  | SpendResourcesOperation
   | StateOperation
   | { type: 'relocate'; entity: CommandParticipant; to: Position; message?: string }
   | { type: 'damage'; amount: Value }
@@ -41,7 +43,7 @@ export interface Feedback { color: string; durationMs: number; message: string }
 export interface EventDefinition {
   id: string;
   when?: readonly Condition[];
-  emits?: readonly { type: string; on?: 'targetDeath' | 'transferApplied' }[];
+  emits?: readonly { type: string; on?: 'targetDeath' | 'targetDamaged' | 'transferApplied' }[];
   conditions: readonly Condition[];
   outcomes: readonly {
     id: string;
@@ -51,7 +53,7 @@ export interface EventDefinition {
   }[];
 }
 export type EventResult =
-  | { executed: false; reason: BasicCondition | 'compare' | 'stateEquals' | 'instanceExists' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner' | 'destinationUnavailable'; message?: string }
+  | { executed: false; reason: BasicCondition | 'compare' | 'stateEquals' | 'instanceExists' | 'missionStatus' | 'noActiveMission' | 'noApplicableEvent' | 'alive' | 'sameInstance' | 'transferUnavailable' | 'resourcesUnavailable' | 'noEligibleCandidate' | 'missingCompositionOwner' | 'destinationUnavailable'; message?: string }
   | { executed: true; eventId: string; outcomeId: string; damage: number; targetHp: number; killed: boolean; feedback: Feedback; facts: readonly Fact[] };
 
 type Refusal = Extract<EventResult, { executed: false }>;
@@ -141,6 +143,13 @@ function directed(selector: DirectedRelation, actor: EntityState, target: Entity
 function read(value: Value, actor: EntityState, target: EntityState, context?: RuleContext, reaction?: ReactionContext): number | undefined {
   if (typeof value === 'number') return value;
   if (value.source === 'attribute') return actor.attributes[value.key] ?? 0;
+  if (value.source === 'resource' || value.source === 'stateNumber') {
+    const entity = character(value.entity, actor, target, reaction);
+    if (value.source === 'resource') return entity.resources[value.key] ?? 0;
+    const amount = entity.state?.[value.key];
+    if (typeof amount !== 'number') throw new Error(`Missing numeric state "${value.key}" on ${entity.definitionId}`);
+    return amount;
+  }
   if (value.source === 'directedRelation') {
     const { world, relation } = directed(value, actor, target, context, reaction);
     if (relation) return getRelationIntensity(world, relation.id);
@@ -243,6 +252,13 @@ function apply(operation: Operation, actor: EntityState, target: EntityState, co
   if (operation.type === 'transfer') {
     if (!transferResources(operation, actor, target, scope)) {
       return { executed: false, reason: 'transferUnavailable', message: operation.message } as const;
+    }
+    return;
+  }
+  if (operation.type === 'spendResources') {
+    if (!context || reaction) throw new Error('spendResources requires a command with world context');
+    if (!spendResources(context.world, operation, character(operation.entity, actor, target), scope)) {
+      return { executed: false, reason: 'resourcesUnavailable', message: operation.message } as const;
     }
     return;
   }
@@ -375,7 +391,7 @@ export function executeEvent(event: EventDefinition, actor: EntityState, target:
   note(current, { category: 'outcome', status: 'selected', definitionIds: [event.id], data: { sample, total, weights: event.outcomes.map(item => ({ id: item.id, weight: item.weight })), outcomeId: outcome.id } });
   // A caller-supplied draw may have changed admission before an exclusive operation.
   const operation = outcome.operations[0];
-  if (operation?.type === 'transfer' || operation?.type === 'instantiateComposition' || operation?.type === 'relocate') {
+  if (operation?.type === 'transfer' || operation?.type === 'spendResources' || operation?.type === 'instantiateComposition' || operation?.type === 'relocate') {
     const refusal = checkAdmission();
     if (refusal) return reject(refusal);
   }
@@ -387,9 +403,11 @@ export function executeEvent(event: EventDefinition, actor: EntityState, target:
   const refusal = applyOperations(outcome.operations, actor, target, context, undefined, current, drawCandidate);
   if (refusal) return reject(refusal);
   const killed = before > 0 && target.hp === 0;
+  const damage = before - target.hp;
   const emitted = (event.emits ?? []).filter(emission => {
     switch (emission.on) {
       case 'targetDeath': return killed;
+      case 'targetDamaged': return damage > 0;
       case 'transferApplied': return outcome.operations.some(op => op.type === 'transfer');
       default: return emission.on === undefined;
     }
@@ -401,7 +419,7 @@ export function executeEvent(event: EventDefinition, actor: EntityState, target:
   }
   const result: EventResult = {
     executed: true, eventId: event.id, outcomeId: outcome.id,
-    damage: before - target.hp, targetHp: target.hp, killed,
+    damage, targetHp: target.hp, killed,
     feedback: { ...outcome.feedback },
     facts,
   };

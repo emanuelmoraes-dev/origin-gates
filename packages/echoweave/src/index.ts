@@ -17,7 +17,7 @@ import type { CompositionConfig } from './composition-types.js';
 export type { DefinitionBatch, DefinitionCatalog, FactionDefinition } from './definitions.js';
 export type { WorldConfig } from './construction.js';
 export type { CharacterConfig } from './instances.js';
-export type { ObjectDefinition, RelationDefinition, MissionDefinition, MissionOffer, InteractionBinding, Position, Tile, WorldMap } from './state.js';
+export type { ObjectDefinition, RelationDefinition, MissionDefinition, MissionOffer, InteractionBinding, Position, Tile, WorldMap, TerrainAccess } from './state.js';
 export type { EventDefinition, ReactionDefinition, Condition, Operation, Fact, EventResult } from './events.js';
 export type { InstanceSnapshot } from './inspection.js';
 export type { DiagnosticExport } from './diagnostics.js';
@@ -99,7 +99,7 @@ export class NarrativeWorld {
   move(actorId: string, dx: number, dy: number): boolean {
     const state = this.#state;
     const actor = resolve(state, actorId, 'character');
-    return movePlayer(actor, dx, dy, this.mapFor(actor.position.space), [state.player, ...state.entities].filter(e => e.id !== actorId), state.audit?.scope());
+    return movePlayer(actor, dx, dy, this.mapFor(actor.position.space), [state.player, ...state.entities].filter(e => e.id !== actorId), state.audit?.scope(), state.terrainAccess);
   }
   #result(result: EventResult): EventResult {
     const copy = ownData(result);

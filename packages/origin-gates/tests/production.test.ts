@@ -20,7 +20,7 @@ import { approach, defeat, interactWith } from './fixtures/actions';
 const contentSnapshot = () => JSON.stringify({ scenarios, compositions, events, attack, playerDefinition, enemyDefinition, socialDefinitions, observerDefinitions, relationDefinitions, reactionDefinitions, missionDefinitions, factionDefinitions, quay, salinas, portal });
 
 it('loads every production composition, retaining initial characters, positions and structural provenance', () => {
-  expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social', 'estiva', 'salinas', 'portal', 'forgotten-city']);
+  expect(scenarios.map(s => s.id)).toEqual(['training', 'rivals', 'social', 'estiva', 'salinas', 'portal', 'forgotten-city', 'fragment-expedition']);
   for (const scenario of [...scenarioData, portalScenario]) {
     const world = createWorld(scenario.id, {}, () => 0);
     const mounted = world.query.compositions();

@@ -1,5 +1,7 @@
 import { mutation, type AuditScope } from './audit.js';
-import type { EntityState } from './state.js';
+import type { CommandParticipant } from './contextual.js';
+import { prepareStateChange, type StateValue } from './narrative-state.js';
+import type { EntityState, GameState } from './state.js';
 
 export interface TransferOperation {
   type: 'transfer';
@@ -8,6 +10,29 @@ export interface TransferOperation {
     resource: string; amount: number;
   }[];
   message?: string;
+}
+
+export interface SpendResourcesOperation {
+  type: 'spendResources';
+  entity: CommandParticipant;
+  costs: Readonly<Record<string, number>>;
+  state?: Readonly<Record<string, StateValue>>;
+  message?: string;
+}
+
+export function spendResources(world: GameState, operation: SpendResourcesOperation, entity: EntityState, scope?: AuditScope): boolean {
+  const balances = Object.entries(operation.costs).map(([key, amount]) => {
+    const before = entity.resources[key] ?? 0;
+    return { key, before, after: before - amount };
+  });
+  if (balances.some(balance => balance.after < 0)) return false;
+  const writes = Object.entries(operation.state ?? {}).map(([key, value]) => prepareStateChange(world, entity, {
+    type: 'setState', state: { owner: operation.entity, key }, value,
+  }, scope));
+  for (const { key, after } of balances) entity.resources[key] = after;
+  for (const write of writes) write();
+  for (const { key, before, after } of balances) mutation(scope, entity, `resources.${key}`, before, after, operation.type);
+  return true;
 }
 
 /** Definition validation ensures each resource appears just once in the deal. */

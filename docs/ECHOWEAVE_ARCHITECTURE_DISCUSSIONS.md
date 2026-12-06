@@ -1,6 +1,6 @@
 # EchoWeave — Repertório de discussões arquiteturais e débitos técnicos
 
-**Revisão:** 1.2 · **Data:** 05/12/2026 · **Baseline aprovada:** EchoWeave 0.9.1, validada pelo criador e com 415 testes confirmados antes do EXP-004. **Candidata:** EchoWeave 0.10.0, registrada na seção 9. **Arquivo de trabalho para agentes:** `docs/ECHOWEAVE_ARCHITECTURE_DISCUSSIONS.md`.
+**Revisão:** 1.3 · **Data:** 05/12/2026 · **Baseline aprovada:** EchoWeave 0.10.0, validada pelo criador após o EXP-004 e com 429 testes confirmados antes do EXP-005. **Candidata:** EchoWeave 0.11.0, registrada na seção 10. **Arquivo de trabalho para agentes:** `docs/ECHOWEAVE_ARCHITECTURE_DISCUSSIONS.md`.
 
 ## 1. Finalidade e instruções de leitura
 
@@ -407,7 +407,7 @@ Quando houver atualização, registrar a motivação e a evidência dentro deste
 
 ## 9. EXP-004 e continuidade espacial — candidata 0.10.0
 
-**Estado em 05/12/2026:** implementação experimental, pendente de aprovação pelo criador. O relatório registra os percursos, os contrafactuais e as verificações da candidata. [A Cidade Esquecida](EXP-004.md).
+**Estado na revisão 1.3:** a candidata foi aprovada pelo criador na abertura do EXP-005. O relatório registra os percursos, os contrafactuais e as verificações da entrega anterior. [A Cidade Esquecida](EXP-004.md).
 
 | Registro | Evidência e decisão |
 |---|---|
@@ -421,3 +421,23 @@ Quando houver atualização, registrar a motivação e a evidência dentro deste
 |---|---|
 | DT-49 — ciclo de vida de espaços e destinos | A partida registra seus mapas na criação. A autoria escolhe destinos absolutos, a engine testa o tile quando a passagem é usada e a jornada testa a conectividade. Se localidades passarem a ser montadas sob demanda ou mudarem de endereço, avaliar destinos ligados a âncoras concretas e validação do grafo de passagens antes da sessão. |
 | DT-50 — posição no fato de travessia | O fato carrega os IDs concretos da ação. Após `relocate`, a leitura de posição encontra o destino atual e a auditoria conserva o antes/depois. Reações que precisarem do espaço histórico do acontecimento justificam um campo declarativo de fato ou outra captura específica. A auditoria segue para diagnóstico. |
+
+## 10. EXP-005 e preparação para o confronto — candidata 0.11.0
+
+O criador aprovou a 0.10.0 depois do EXP-004. A 0.11.0 é a implementação experimental da Expedição ao Fragmento. [Relatório e contrafactuais](EXP-005.md).
+
+| Registro | Decisão e evidência |
+|---|---|
+| PROP-05, EST-01..05 | O personagem mantém a capacidade entre espaços. `terrainAccess` permite consultar o estado do personagem ao validar o passo, e `query.distance` reutiliza a distância espacial do interpretador. A adaptação e o seu custo de força pertencem ao conteúdo. |
+| PROP-01 e DT-39 | `spendResources` prepara todas as mudanças do mesmo personagem e confirma o custo com o estado. A incorporação já termina com a capacidade aplicada. O teste cobre campo inválido, recursos insuficientes e reentrada. Resultados independentes e sequências genéricas continuam como propostas. |
+| ENG-05, DT-34, DT-37 e DT-38 | Viajante, Sena e Sentinela da expedição pedem o mesmo evento com participantes concretos. A guarda `targetDamaged` distingue dano real de tentativa. Uma ocorrência de `characterDied` chega a vínculos separados do sino de ronda e do nicho. O teste de homônimo prova a atribuição por instância. A generalização das definições legadas de combate continua aberta. |
+| DT-12, DT-19 e PROP-06..09 | A política de turnos e recuo fica no consumidor. A ordem local é viajante, Sena, Sentinela. A escolha antecipada do tile e o chamado dão utilidade a um turno de retirada. Prioridade local e consequências independentes bastam para este grupo. A prova preserva as propostas de arbitragem múltipla. |
+| PROP-03, PROP-04 e PROP-07 | O corpo tem campos escalares, a muda e o Fragmento têm unidades finitas e seus destinos são saldos. O pacto liga os participantes por ID e mantém a memória da perda. Modelos de identidade individual de amostra, de item e de comportamento continuam candidatos quando houver metadados próprios. |
+| ENG-07..11 e EST-07..10 | Uma morte aciona duas reações no mesmo trace e o efeito de ambas fica no estado. A jornada usa o despacho síncrono de um nível. Derivação de fatos, observadores e orçamento de cascatas continuam reservados. |
+
+| Registro novo | Questão em aberto |
+|---|---|
+| DT-51 — persistência das decisões de um turno | O controlador de uma expedição conserva o alvo, o tile e a fase transitória do pulso. A vida, o pacto e os efeitos materiais pertencem à engine. Saves no meio de turnos e agentes ativos em espaços distantes exigirão uma política explícita para esses dados temporários. |
+| DT-52 — acontecimentos da política do consumidor | Os golpes usam comandos auditados e suas reações mantêm causalidade. O turno, a marca de tile e o pulso vazio são legíveis no jogo. Se outras regras precisarem reagir a intenção, retirada ou pulso sem alvo, avaliar fatos próprios e um vínculo causal entre os comandos admitidos na mesma rodada. |
+
+A volta da expedição detectou um problema de formação em passagens estreitas. Sena guarda a margem quando o confronto acaba, mantendo o corredor desimpedido. Se futuras jornadas exigirem acompanhamento contínuo, testar a formação em gargalos e a reserva de desembarque.

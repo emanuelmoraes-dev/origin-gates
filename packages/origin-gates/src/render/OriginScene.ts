@@ -6,6 +6,9 @@ import { saltPassPanel } from './saltPass';
 import { portalPanel } from './portal';
 import { forgottenCityScenario } from '../content/forgotten-city';
 import { forgottenCityPanel, journeyPlace, updateJourneyJournal } from './forgottenCity';
+import { expeditionScenario } from '../content/expedition';
+import { ExpeditionTurns } from '../content/expedition/turns';
+import { expeditionPanel, expeditionPlace, updateExpeditionJournal } from './expedition';
 
 const TILE = 48;
 const MAP_X = 24;
@@ -14,11 +17,13 @@ const defaultTerrain = { land: 0x54865b, water: 0x326c91 };
 const journeyTerrain: Record<string, typeof defaultTerrain> = {
   esteiro: { land: 0x487d77, water: 0x274f6c },
   veu: { land: 0x6e678c, water: 0x303653 },
+  fenda: { land: 0x82745e, water: 0x326478 },
 };
 const color = (value: string) => Phaser.Display.Color.HexStringToColor(value).color;
 const entityColor = (entity: CharacterView) => entity.references.hostileTo ? 0xef5350 : color(entity.color);
 const scenarioPanels: Partial<Record<string, {
-  render: typeof quayPanel; introduction: string; defeated: (target: CharacterView) => string;
+  render(world: NarrativeWorld, player: CharacterView, nearby: readonly CharacterView[], target?: CharacterView, turns?: ExpeditionTurns): ReturnType<typeof quayPanel>;
+  introduction: string; defeated: (target: CharacterView) => string;
 }>> = {
   estiva: {
     render: quayPanel,
@@ -39,6 +44,11 @@ const scenarioPanels: Partial<Record<string, {
     render: forgottenCityPanel,
     introduction: 'Ina conhece a lenda. A balsa ao norte leva ao esteiro.',
     defeated: target => `${target.name} foi derrotado.`,
+  },
+  [expeditionScenario.id]: {
+    render: expeditionPanel,
+    introduction: 'Mara precisa recuperar o sinal do Farol. O Trilho leva à Fenda.',
+    defeated: () => 'A Sentinela caiu. A ponte da Fenda está livre.',
   },
 };
 
@@ -65,6 +75,7 @@ export class OriginScene extends Phaser.Scene {
   private terrain!: Phaser.GameObjects.Graphics;
   private drawnMap?: WorldMap;
   private locality?: Phaser.GameObjects.Text;
+  private expedition?: ExpeditionTurns;
   private hud!: Phaser.GameObjects.Graphics;
   private playerLabel!: Phaser.GameObjects.Text;
   private enemyLabel!: Phaser.GameObjects.Text;
@@ -78,10 +89,16 @@ export class OriginScene extends Phaser.Scene {
 
   create() {
     const journey = this.scenarioId === forgottenCityScenario.id;
-    const requestedTide = journey ? new URLSearchParams(location.search).get('exp004') : undefined;
-    const random = requestedTide === 'nevoa' ? () => 0 : requestedTide === 'vazante' ? () => 0.5 : undefined;
+    const expedition = this.scenarioId === expeditionScenario.id;
+    const search = new URLSearchParams(location.search);
+    const tide = search.get('exp004');
+    const surf = search.get('exp005');
+    const random = journey ? (tide === 'nevoa' ? () => 0 : tide === 'vazante' ? () => 0.5 : undefined)
+      : expedition ? (surf === 'vazante' ? () => 0 : surf === 'ressaca' ? () => 0.5 : undefined) : undefined;
     this.world = createWorld(this.scenarioId, { enabled: import.meta.env.DEV }, random);
-    document.querySelector<HTMLElement>('#journey-journal')!.hidden = !journey;
+    this.expedition = expedition ? new ExpeditionTurns(this.world) : undefined;
+    document.querySelector<HTMLElement>('#journey-journal')!.hidden = !(journey || expedition);
+    document.querySelector<HTMLElement>('#expedition-keys')!.hidden = !expedition;
     if (import.meta.env.DEV) {
       let active = true;
       let dispose: (() => void) | undefined;
@@ -96,7 +113,7 @@ export class OriginScene extends Phaser.Scene {
     this.drawnMap = undefined;
     this.hud = this.add.graphics();
     const style = { fontFamily: 'system-ui, sans-serif', fontSize: '14px', color: '#f0f2ef', lineSpacing: 21 };
-    this.locality = journey
+    this.locality = journey || expedition
       ? this.add.text(264, 112, '', { ...style, fontSize: '12px', fontStyle: 'bold' }).setOrigin(0.5, 0)
       : undefined;
     this.playerLabel = this.add.text(90, 27, '', style);
@@ -113,7 +130,7 @@ export class OriginScene extends Phaser.Scene {
       this.message.setY(649).setStyle({ lineSpacing: 2 });
       this.message.setText(panel.introduction);
       this.socialLabel.setY(692).setStyle({ lineSpacing: 3 });
-      if (journey) {
+      if (this.locality) {
         this.message.setLineSpacing(3);
         this.socialLabel.setY(713).setLineSpacing(4);
       }
@@ -130,11 +147,20 @@ export class OriginScene extends Phaser.Scene {
       };
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
       if (key === 'r') { this.scene.restart(); return; }
+      if (this.expedition && (key === 't' || key === 'q')) {
+        if (key === 't') this.expedition.wait();
+        else this.expedition.recall();
+        this.message.setText(this.expedition.message);
+        this.refresh();
+        return;
+      }
       const direction = directions[key];
       if (direction) {
         const player = this.characters.get(this.world.player.id)!;
         this.focused = this.world.query.adjacent(player.id).find(entity => entity.position.x === player.position.x + direction[0] && entity.position.y === player.position.y + direction[1])?.id;
-        this.world.move(player.id, ...direction);
+        if (this.expedition) {
+          if (this.expedition.move(...direction) && this.expedition.message) this.message.setText(this.expedition.message);
+        } else this.world.move(player.id, ...direction);
         this.refresh();
       }
       if (event.code === 'Space') this.runEvent();
@@ -148,6 +174,7 @@ export class OriginScene extends Phaser.Scene {
   }
 
   private runEvent() {
+    if (this.expedition && !this.characters.get(this.world.player.id)?.alive) return;
     const targets = this.world.query.adjacent(this.world.player.id);
     if (!targets.length) {
       this.world.interact({ actorId: this.world.player.id });
@@ -160,7 +187,7 @@ export class OriginScene extends Phaser.Scene {
       this.message.setText('Use uma seta para apontar o personagem antes de interagir.');
       return;
     }
-    const result = this.world.interact({ actorId: this.world.player.id, targetId: target.id });
+    const result = this.expedition?.interact(target.id) ?? this.world.interact({ actorId: this.world.player.id, targetId: target.id });
     if (!result.executed) {
       this.message.setText(result.message ?? 'Não é possível atacar este personagem.');
       return;
@@ -178,6 +205,7 @@ export class OriginScene extends Phaser.Scene {
     if (result.killed && this.scenarioId === 'social') this.message.setText('Vítima derrotada. As hostilidades permanecem. R reinicia.');
     const panel = scenarioPanels[this.scenarioId];
     if (result.killed && panel) this.message.setText(panel.defeated(target));
+    if (this.expedition?.message) this.message.setText(`${this.message.text} ${this.expedition.message}`);
     if (scenarios.find(s => s.id === this.scenarioId)?.missions.length) {
       for (const reaction of this.world.react({ cause: result })) if (reaction.executed) this.message.setText(reaction.feedback.message);
     }
@@ -222,7 +250,7 @@ export class OriginScene extends Phaser.Scene {
       circle.setPosition(MAP_X + entity.position.x * TILE + TILE / 2, MAP_Y + entity.position.y * TILE + TILE / 2);
       circle.setVisible(entity.hp > 0);
       if (!this.flashes.has(entity.id)) circle.setFillStyle(entityColor(entity));
-      if (this.scenarioId === 'social' || this.actionLabel) {
+      if ((this.scenarioId === 'social' || this.actionLabel) && !(this.expedition && entity.id === player.id)) {
         let label = this.labels.get(entity.id);
         if (!label) {
           label = this.add.text(0, 0, entity.label ?? entity.name, { fontFamily: 'system-ui, sans-serif', fontSize: '11px', color: '#ffffff', backgroundColor: '#182329' }).setOrigin(0.5, 1);
@@ -238,7 +266,7 @@ export class OriginScene extends Phaser.Scene {
       if (!visible) return;
       this.hud.fillStyle(0x293439).fillRoundedRect(x, 30, 48, 48, 4);
       this.hud.fillStyle(color(entity.color)).fillCircle(x + 24, 54, 14);
-      if (this.locality && entity.id !== player.id) {
+      if (this.locality && entity.id !== player.id && typeof entity.state?.force !== 'number') {
         label.setText(entity.label ?? entity.name);
         return;
       }
@@ -255,12 +283,17 @@ export class OriginScene extends Phaser.Scene {
     const scenarioPanel = scenarioPanels[this.scenarioId];
     if (this.actionLabel && scenarioPanel) {
       if (this.locality) {
-        this.locality.setText(journeyPlace(player));
-        updateJourneyJournal(player);
+        this.locality.setText(this.expedition ? expeditionPlace(player) : journeyPlace(player));
+        if (this.expedition) updateExpeditionJournal(player);
+        else updateJourneyJournal(player);
       }
-      const { action, status } = scenarioPanel.render(this.world, player, nearby, target);
+      const { action, status } = scenarioPanel.render(this.world, player, nearby, target, this.expedition);
       this.actionLabel.setText(action);
       this.socialLabel.setText(status);
+      const posture = this.expedition?.posture;
+      if (posture?.phase === 'aiming' && posture.at.space === space) {
+        this.hud.lineStyle(3, 0xff9267).strokeRect(MAP_X + posture.at.x * TILE + 2, MAP_Y + posture.at.y * TILE + 2, TILE - 5, TILE - 5);
+      }
       if (target) {
         const circle = this.circles.get(target.id)!;
         this.hud.lineStyle(2, 0xf3d985).strokeCircle(circle.x, circle.y, 20);

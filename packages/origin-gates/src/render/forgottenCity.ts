@@ -3,6 +3,7 @@ import { places } from '../content/forgotten-city/geography';
 import { notes } from '../content/forgotten-city/knowledge';
 import { recognition } from '../content/forgotten-city/sites';
 import { pointPrompt } from './directions';
+import { showJournal } from './journal';
 
 export function journeyPlace(player: CharacterView) {
   const space = player.position.space;
@@ -41,12 +42,5 @@ export function forgottenCityPanel(world: NarrativeWorld, player: CharacterView,
 export function updateJourneyJournal(player: CharacterView) {
   const entries: string[] = Object.entries(notes).filter(([key]) => player.state?.[key]).map(([, note]) => note);
   if (player.resources.record) entries.push('Na bolsa: Relato da Vigília.');
-  if (!entries.length) entries.push('Nenhuma descoberta registrada.');
-  const list = document.querySelector<HTMLUListElement>('#journey-notes')!;
-  if (entries.length === list.children.length && entries.every((entry, index) => entry === list.children[index].textContent)) return;
-  list.replaceChildren(...entries.map(entry => {
-    const item = document.createElement('li');
-    item.textContent = entry;
-    return item;
-  }));
+  showJournal(entries);
 }

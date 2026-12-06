@@ -1,4 +1,4 @@
-# EchoWeave 0.10.0
+# EchoWeave 0.11.0
 
 **Declarative Narrative Engine** para mundos que reagem ao que acontece neles. Echo é o acontecimento que reverbera. Weave é a trama de entidades, estados, relações e regras que dá significado a essas consequências.
 
@@ -8,7 +8,7 @@ Escreva as declarações em JSON ou componha-as em TypeScript com referências t
 
 Origin Gates é um jogo construído sobre a EchoWeave. Sua apresentação usa Phaser. Os exemplos da engine rodam em Node.js, sem Phaser, DOM ou conteúdo do jogo.
 
-A versão 0.10.0 permite viajar entre mapas nomeados da mesma partida preservando instâncias, recursos e estado. [Exemplo de ida e volta](examples/named-spaces.ts).
+Mapas nomeados preservam instâncias e estado nas viagens. A versão 0.11.0 acrescenta acesso ao terreno por capacidade, aplicação de estado com custo e emissão de fatos por dano efetivo. [Exemplo de ida e volta](examples/named-spaces.ts) · [Exemplo de acesso ao terreno](examples/terrain-access.ts).
 
 ## Primeiro exemplo
 
@@ -35,7 +35,7 @@ Em outro projeto ESM, instale o arquivo local. Use o caminho absoluto para o tar
 ```sh
 npm init -y
 npm pkg set type=module
-npm install --offline "/caminho/absoluto/echoweave-engine-0.10.0.tgz"
+npm install --offline "/caminho/absoluto/echoweave-engine-0.11.0.tgz"
 ```
 
 Importe somente pelo ponto de entrada público.
@@ -44,7 +44,7 @@ Importe somente pelo ponto de entrada público.
 import { createEngine, createAuthoringModule, defineState, compileDefinitions } from '@echoweave/engine';
 ```
 
-Para experimentar o tutorial nesse projeto, copie `node_modules/@echoweave/engine/examples/quick-start.ts` para a raiz do consumidor e execute `node --experimental-strip-types quick-start.ts`. O mesmo procedimento serve para `named-spaces.ts`. Na raiz do monorepo, `npm run test:consumer` verifica a instalação offline, o TypeScript de um consumidor e a execução de ambos os exemplos do tarball.
+Para experimentar o tutorial nesse projeto, copie `node_modules/@echoweave/engine/examples/quick-start.ts` para a raiz do consumidor e execute `node --experimental-strip-types quick-start.ts`. O mesmo procedimento serve para `named-spaces.ts` e `terrain-access.ts`. Na raiz do monorepo, `npm run test:consumer` verifica a instalação offline, o TypeScript de um consumidor e a execução dos três exemplos do tarball.
 
 ## Documentação
 

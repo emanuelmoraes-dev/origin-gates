@@ -2,13 +2,15 @@ import { AuditLog, audited, note, type AuditOptions, type AuditScope } from './a
 import { DefinitionRegistry, ownData } from './definitions.js';
 import { createCharacterInstance, type CharacterConfig } from './instances.js';
 import { bindRootSymbol } from './references.js';
-import { initialState, validateStateSchema, type StateSchema } from './narrative-state.js';
-import { createIdentityStore, type FactionState, type GameState, type IdentityStore, type MissionState, type RelationState, type WorldMap } from './state.js';
+import { initialState, validateStateKey, validateStateSchema, validateStateValue, type StateSchema } from './narrative-state.js';
+import { createIdentityStore, type FactionState, type GameState, type IdentityStore, type MissionState, type RelationState, type TerrainAccess, type WorldMap } from './state.js';
 
 export interface WorldConfig {
   map: WorldMap;
   /** Additional maps with independent coordinates in the same instance registry. */
   spaces?: Readonly<Record<string, WorldMap>>;
+  /** Override walking access to a terrain by testing a field on the moving character. */
+  terrainAccess?: TerrainAccess;
   player: CharacterConfig;
   scenarioId?: string;
   audit?: AuditOptions | AuditLog;
@@ -54,11 +56,22 @@ export function createWorldState(definitions: DefinitionRegistry, config: WorldC
     const catalog = registry.catalog();
     const stateSchema = ownData(config.state);
     if (stateSchema !== undefined) validateStateSchema(stateSchema);
+    const terrainAccess = ownData(config.terrainAccess);
+    if (terrainAccess !== undefined) {
+      if (!terrainAccess || typeof terrainAccess !== 'object' || Array.isArray(terrainAccess)) throw new Error('Invalid terrain access');
+      for (const [tile, rule] of Object.entries(terrainAccess)) {
+        if ((tile !== 'land' && tile !== 'water') || !rule || typeof rule !== 'object'
+          || Object.keys(rule).length !== 2 || !Object.hasOwn(rule, 'key') || !Object.hasOwn(rule, 'value')) throw new Error('Invalid terrain access rule');
+        validateStateKey(rule.key);
+        validateStateValue(rule.value);
+      }
+    }
     const enabled = config.missions ?? Object.keys(catalog.missions);
     for (const id of enabled) if (!Object.hasOwn(catalog.missions, id)) throw new Error(`Unknown mission: ${id}`);
     const world = {
       ...createIdentityStore(audit), scenario: config.scenarioId ?? 'external', map, definitions: registry,
       ...(spaces === undefined ? {} : { spaces }),
+      ...(terrainAccess === undefined ? {} : { terrainAccess }),
       ...(stateSchema === undefined ? {} : { stateSchema, ...initialState(stateSchema) }),
       entities: [],
       rootSymbols: Object.create(null), compositionAliases: Object.create(null),
@@ -74,7 +87,9 @@ export function createWorldState(definitions: DefinitionRegistry, config: WorldC
     note(current, { category: 'definition', status: 'attached', definitionIds: Object.values(catalog).flatMap(records => Object.keys(records)), data: { source: 'immutableRegistrySnapshot' } });
     world.player = createCharacterInstance(world, config.player, current, false);
     if (config.player.key !== 'player') bindRootSymbol(world, 'player', world.player.id, current);
-    note(current, { category: 'world', status: 'configured', instanceIds: [world.player.id], data: { auxiliary: 'player', map, ...(spaces === undefined ? {} : { spaces }) } });
+    note(current, { category: 'world', status: 'configured', instanceIds: [world.player.id], data: { auxiliary: 'player', map,
+      ...(spaces === undefined ? {} : { spaces }), ...(terrainAccess === undefined ? {} : { terrainAccess }),
+    } });
     if (world.state !== undefined) note(current, { category: 'world', status: 'configured', data: { auxiliary: 'narrativeState', state: world.state } });
     return world;
   });
